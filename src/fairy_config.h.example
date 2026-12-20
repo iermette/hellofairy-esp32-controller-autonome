@@ -1,0 +1,41 @@
+#pragma once
+
+// ---------------------------------------------------------------------
+// Modèle de configuration — à copier vers src/fairy_config.h et à
+// compléter :
+//
+//     cp src/fairy_config.h.example src/fairy_config.h
+//
+// `src/fairy_config.h` est ignoré par git : tes identifiants WiFi ne
+// quittent jamais ta machine.
+// ---------------------------------------------------------------------
+
+// Réseau WiFi domestique auquel l'ESP32 se connecte. Si la connexion
+// échoue, la carte bascule après 60 s en point d'accès « HelloFairy-ESP32 ».
+#define WIFI_SSID     "ton_reseau"
+#define WIFI_PASSWORD "ton_mot_de_passe"
+
+// Nom sous lequel le module BLE se présente pendant le scan (appareils
+// « Hello Fairy-* »).
+#define FAIRY_NAME_PREFIX "Hello Fairy-"
+
+// Adresse MAC BLE de la guirlande à piloter ("AA:BB:CC:DD:EE:FF").
+// Vide : se connecte au premier appareil « Hello Fairy-* » trouvé au scan.
+#define FAIRY_MAC ""
+
+// 1 = journaliser tous les appareils vus pendant le scan (diagnostic).
+#define SCAN_DEBUG 1
+
+// ---------------------------------------------------------------------
+// Délais et réglages réseau — inutiles à toucher.
+// ---------------------------------------------------------------------
+
+#define BLE_RETRY_DELAY_MS 2000UL
+#define BLE_MAX_RETRY_DELAY_MS 30000UL
+#define STATE_REFRESH_INTERVAL_MS 15000UL
+#define BLE_ACK_TIMEOUT_MS 5000UL
+
+#define AP_SSID "HelloFairy-ESP32"
+#define AP_PASSWORD "fairyfairy"
+
+#define DEVICE_NAME "hellofairy"

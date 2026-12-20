@@ -1,0 +1,1115 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hello Fairy — contrôleur</title>
+<style>
+  :root {
+    --fond: #12141c;
+    --panneau: #1c2030;
+    --bordure: #2c3148;
+    --texte: #e8eaf2;
+    --muet: #8b91a8;
+    --accent: #7c6cff;
+    --ok: #4cd97b;
+    --ko: #ff5d6c;
+    --attente: #ffb454;
+    --cellule: 16px;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 16px;
+    background: var(--fond); color: var(--texte);
+    font-family: system-ui, sans-serif; font-size: 15px;
+  }
+  header { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+  h1 { font-size: 20px; margin: 0; }
+  .badge {
+    padding: 3px 10px; border-radius: 999px; font-size: 13px;
+    background: var(--panneau); border: 1px solid var(--bordure);
+  }
+  .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 6px; }
+  .dot.ok { background: var(--ok); }
+  .dot.ko { background: var(--ko); }
+  .dot.attente { background: var(--attente); }
+  section {
+    background: var(--panneau); border: 1px solid var(--bordure);
+    border-radius: 12px; padding: 14px; margin-top: 14px;
+  }
+  h2 { font-size: 14px; margin: 0 0 10px; color: var(--muet); text-transform: uppercase; letter-spacing: .06em; }
+  .ligne { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 8px; }
+  button {
+    background: var(--bordure); color: var(--texte); border: 1px solid #3a4060;
+    border-radius: 8px; padding: 7px 14px; font-size: 14px; cursor: pointer;
+  }
+  button:hover { border-color: var(--accent); }
+  button.primaire { background: var(--accent); border-color: var(--accent); }
+  input[type=range] { flex: 1; min-width: 120px; accent-color: var(--accent); }
+  select, input[type=color] {
+    background: var(--fond); color: var(--texte); border: 1px solid var(--bordure);
+    border-radius: 8px; padding: 6px;
+  }
+  label { color: var(--muet); font-size: 13px; }
+  .valeur { min-width: 44px; text-align: right; font-variant-numeric: tabular-nums; color: var(--muet); font-size: 13px; }
+  /* Interrupteur marche/arrêt */
+  .switch { position: relative; width: 56px; height: 30px; }
+  .switch input { display: none; }
+  .switch .piste {
+    position: absolute; inset: 0; border-radius: 999px; background: var(--bordure);
+    transition: background .2s; cursor: pointer;
+  }
+  .switch .piste::after {
+    content: ""; position: absolute; top: 3px; left: 3px; width: 24px; height: 24px;
+    border-radius: 50%; background: var(--texte); transition: transform .2s;
+  }
+  .switch input:checked + .piste { background: var(--ok); }
+  .switch input:checked + .piste::after { transform: translateX(26px); }
+  /* Presets */
+  .grille-presets { display: grid; grid-template-columns: repeat(auto-fill, minmax(46px, 1fr)); gap: 6px; }
+  .grille-presets button { padding: 6px 0; font-variant-numeric: tabular-nums; }
+  /* Dessin DIY */
+  .palette { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+  .couleur-rapide {
+    width: 26px; height: 26px; border-radius: 6px; border: 2px solid transparent; cursor: pointer;
+  }
+  .couleur-rapide.active { border-color: var(--texte); }
+  .grille-conteneur { overflow: auto; padding: 8px 0; }
+  .grille-dessin {
+    display: grid; gap: 1px; width: max-content;
+    touch-action: none; user-select: none; -webkit-user-select: none;
+  }
+  .cellule {
+    width: var(--cellule); height: var(--cellule); border-radius: 3px;
+    background: #23273a; cursor: crosshair; flex: none;
+  }
+  .cellule.teinte { outline: 1px solid rgba(255,255,255,.25); }
+  #apercu {
+    width: 46px; height: 46px; border-radius: 10px; border: 1px solid var(--bordure); flex: none;
+  }
+  #toast {
+    position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%);
+    background: var(--panneau); border: 1px solid var(--bordure); border-radius: 10px;
+    padding: 10px 16px; font-size: 14px; opacity: 0; transition: opacity .3s;
+    pointer-events: none; max-width: 90vw;
+  }
+  #toast.visible { opacity: 1; }
+  #toast.erreur { border-color: var(--ko); color: var(--ko); }
+  .muet { color: var(--muet); font-size: 13px; }
+  /* Bibliothèque */
+  .biblio-element {
+    display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+    padding: 8px 10px; border: 1px solid var(--bordure); border-radius: 8px;
+    margin-top: 8px; background: var(--fond);
+  }
+  .biblio-nom { font-weight: 600; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>🧚 Hello Fairy</h1>
+  <span class="badge" id="badgeBle"><span class="dot attente"></span>…</span>
+  <span class="badge" id="badgeAppareil">appareil inconnu</span>
+</header>
+
+<section>
+  <h2>État</h2>
+  <div class="ligne">
+    <label class="switch"><input type="checkbox" id="interrupteur"><span class="piste"></span></label>
+    <span id="etatTexte" class="muet">état inconnu</span>
+  </div>
+</section>
+
+<section>
+  <h2>Couleur</h2>
+  <div class="ligne">
+    <label>teinte</label><input type="range" id="teinte" min="0" max="359" value="0">
+    <span class="valeur" id="teinteVal">0°</span>
+    <div id="apercu"></div>
+  </div>
+  <div class="ligne">
+    <label>saturation</label><input type="range" id="saturation" min="0" max="1000" value="1000">
+    <span class="valeur" id="saturationVal">1000</span>
+  </div>
+  <div class="ligne">
+    <label>luminosité</label><input type="range" id="luminosite" min="0" max="1000" value="1000">
+    <span class="valeur" id="luminositeVal">1000</span>
+  </div>
+  <div class="ligne">
+    <button class="primaire" id="boutonCouleur">appliquer la couleur</button>
+    <span class="muet">ou bouge les curseurs : envoi automatique</span>
+  </div>
+</section>
+
+<section>
+  <h2>Effets (télécommande)</h2>
+  <div class="grille-presets" id="grillePresets"></div>
+  <div class="ligne">
+    <label>vitesse</label><input type="range" id="vitesse" min="0" max="100" value="100">
+    <span class="valeur" id="vitesseVal">100</span>
+  </div>
+</section>
+
+<section>
+  <h2>Dessin DIY</h2>
+  <div class="palette" id="palette">
+    <input type="color" id="couleurLibre" value="#ff0066" title="couleur libre">
+  </div>
+  <div class="ligne">
+    <button id="outilPinceau" class="primaire">pinceau</button>
+    <button id="outilGomme">gomme</button>
+    <button id="outilCercle">cercle</button>
+    <button id="outilCarre">carré</button>
+    <button id="outilRemplir">remplir</button>
+    <button id="outilPipette">pipette</button>
+    <label>taille</label>
+    <select id="taillePinceau" title="taille du pinceau et de la gomme">
+      <option value="1">1</option>
+      <option value="2">2</option>
+      <option value="3">3</option>
+      <option value="4">4</option>
+    </select>
+    <button id="boutonEffacer">tout effacer</button>
+    <span class="muet" id="tailleGrille"></span>
+  </div>
+  <div class="grille-conteneur"><div class="grille-dessin" id="grilleDessin"></div></div>
+  <div class="ligne">
+    <label>animation</label>
+    <select id="motion">
+      <option value="0">immobile</option>
+      <option value="3">arrière</option>
+      <option value="4">avant</option>
+      <option value="5">clignote</option>
+      <option value="6">respire</option>
+    </select>
+    <label>vitesse</label><input type="range" id="vitesseDiy" min="0" max="100" value="100" style="max-width:120px">
+    <label>luminosité</label><input type="range" id="briDiy" min="0" max="100" value="100" style="max-width:120px">
+    <label>ajustement</label>
+    <select id="ajustement">
+      <option value="repeat">répéter le motif</option>
+      <option value="stretch">étirer</option>
+    </select>
+  </div>
+  <div class="ligne">
+    <button class="primaire" id="boutonEnvoyer">envoyer à la guirlande</button>
+    <button id="boutonEnregistrerFixe">enregistrer le motif</button>
+    <span class="muet">le motif est découpé en paquets et envoyé séquence par séquence</span>
+  </div>
+</section>
+
+<section>
+  <h2>Animation</h2>
+  <div class="ligne">
+    <button id="boutonImageVierge">image vierge</button>
+    <button id="boutonCopierImage">copier la dernière</button>
+    <button id="boutonRetirerImage">retirer la dernière</button>
+    <span class="muet" id="legendeAnima">édition : motif DIY</span>
+  </div>
+  <div class="ligne"><div id="slotsAnima" style="display:flex;gap:6px;flex-wrap:wrap"></div></div>
+  <div class="ligne">
+    <label>tempo</label><input type="range" id="vitesseAnim" min="0" max="100" value="100" style="max-width:120px">
+    <span class="valeur" id="vitesseAnimVal">100</span>
+  </div>
+  <div class="ligne">
+    <button class="primaire" id="boutonEnvoyerAnim">envoyer l'animation</button>
+    <button id="boutonEnregistrerAnim">enregistrer l'animation</button>
+    <span class="muet">2 à 8 images de la grille ; la guirlande les enchaîne en boucle</span>
+  </div>
+</section>
+
+<section>
+  <h2>Bibliothèque</h2>
+  <div class="ligne">
+    <button id="boutonRafraichirBiblio">rafraîchir</button>
+    <button id="boutonToutExporterBiblio">tout exporter</button>
+    <button id="boutonSelectionExporterBiblio">exporter la sélection</button>
+    <button id="boutonImporterBiblio">importer</button>
+    <input type="file" id="fichierImportBiblio" accept=".json,application/json" multiple style="display:none">
+    <span class="muet">motifs et animations enregistrés sur la carte</span>
+  </div>
+  <div id="listeBiblio"></div>
+</section>
+
+<div id="toast"></div>
+
+<script>
+"use strict";
+
+// ---------- utilitaires ----------
+const $ = (id) => document.getElementById(id);
+let toastTimer = null;
+function toast(message, erreur = false) {
+  const el = $("toast");
+  el.textContent = message;
+  el.className = erreur ? "visible erreur" : "visible";
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { el.className = ""; }, 3000);
+}
+async function api(url, options) {
+  const res = await fetch(url, options);
+  let corps = {};
+  try { corps = await res.json(); } catch { /* réponse vide */ }
+  if (!res.ok || corps.ok === false) {
+    throw new Error(corps.error || ("HTTP " + res.status));
+  }
+  return corps;
+}
+function hex2(v) { return v.toString(16).padStart(2, "0"); }
+
+// ---------- état BLE + appareil ----------
+async function rafraichirEtat() {
+  try {
+    const s = await api("/api/state");
+    const badge = $("badgeBle");
+    const classe = s.connecte ? "ok" : (s.ble === "recherche" || s.ble === "connexion" ? "attente" : "ko");
+    badge.innerHTML = '<span class="dot ' + classe + '"></span>BLE : ' + s.ble;
+
+    const a = s.appareil;
+    $("badgeAppareil").textContent = a.valide
+      ? (a.modele || "modèle ?") + " · " + a.leds + " LED · diy " + a.diyType
+      : "appareil inconnu";
+
+    const e = s.etat;
+    const interrupteur = $("interrupteur");
+    if (document.activeElement !== interrupteur) interrupteur.checked = e.power;
+    let texte = e.valide ? (e.power ? "allumée" : "éteinte") : "état inconnu";
+    if (e.valide && e.power) {
+      texte += e.mode === 1
+        ? " · couleur " + e.teinte + "° " + e.sat + "/" + e.lum
+        : " · effet " + e.preset + " (" + e.presetLum + ")";
+      if (e.decompte > 0) texte += " · décompte " + e.decompte + " s";
+    }
+    $("etatTexte").textContent = texte;
+  } catch {
+    $("badgeBle").innerHTML = '<span class="dot ko"></span>hors ligne';
+  }
+}
+setInterval(rafraichirEtat, 2000);
+rafraichirEtat();
+
+// ---------- marche / arrêt ----------
+$("interrupteur").addEventListener("change", async (ev) => {
+  try {
+    await api("/api/power?on=" + (ev.target.checked ? 1 : 0));
+    toast(ev.target.checked ? "allumage envoyé" : "extinction envoyée");
+  } catch (err) { toast(err.message, true); ev.target.checked = !ev.target.checked; }
+});
+
+// ---------- couleur ----------
+function hsvVersRvb(h, s, v) {
+  s /= 1000; v /= 1000;
+  const k = (n) => (n + h / 60) % 6;
+  const f = (n) => v - v * s * Math.max(Math.min(k(n), 4 - k(n), 1), 0);
+  return [Math.round(f(5) * 255), Math.round(f(3) * 255), Math.round(f(1) * 255)];
+}
+function majApercu() {
+  const [r, v, b] = hsvVersRvb(+$("teinte").value, +$("saturation").value, +$("luminosite").value);
+  $("apercu").style.background = "rgb(" + r + "," + v + "," + b + ")";
+  $("teinteVal").textContent = $("teinte").value + "°";
+  $("saturationVal").textContent = $("saturation").value;
+  $("luminositeVal").textContent = $("luminosite").value;
+}
+["teinte", "saturation", "luminosite"].forEach((id) =>
+  $(id).addEventListener("input", majApercu));
+majApercu();
+
+let timerCouleur = null;
+function envoyerCouleur() {
+  api("/api/color?h=" + $("teinte").value + "&s=" + $("saturation").value + "&v=" + $("luminosite").value)
+    .then(() => toast("couleur envoyée"))
+    .catch((err) => toast(err.message, true));
+}
+// envoi automatique à relâchement du curseur
+["teinte", "saturation", "luminosite"].forEach((id) => {
+  $(id).addEventListener("change", () => { clearTimeout(timerCouleur); timerCouleur = setTimeout(envoyerCouleur, 150); });
+});
+$("boutonCouleur").addEventListener("click", envoyerCouleur);
+
+// ---------- effets ----------
+const grille = $("grillePresets");
+for (let n = 1; n <= 130; n++) {
+  const b = document.createElement("button");
+  b.textContent = n;
+  b.addEventListener("click", () => {
+    api("/api/preset?n=" + n + "&b=1000")
+      .then(() => toast("effet " + n + " envoyé"))
+      .catch((err) => toast(err.message, true));
+  });
+  grille.appendChild(b);
+}
+$("vitesse").addEventListener("change", () => {
+  $("vitesseVal").textContent = $("vitesse").value;
+  api("/api/speed?v=" + $("vitesse").value)
+    .then(() => toast("vitesse " + $("vitesse").value))
+    .catch((err) => toast(err.message, true));
+});
+$("vitesseAnim").addEventListener("input", () => {
+  $("vitesseAnimVal").textContent = $("vitesseAnim").value;
+});
+
+// ---------- dessin DIY ----------
+let lignes = 0, colonnes = 0;  // grille détectée (0 = inconnue)
+let pixels = [];               // "#rrggbb" par cellule, ou null (éteinte), ordre r*colonnes+c
+let outil = "pinceau";
+let couleur = "#ff0066";
+let peinture = false;
+let taillePinceau = 1;         // 1 à 4 cases (pinceau et gomme)
+let cellules = [];             // divs .cellule de la grille, en ordre d'index
+let dernierCase = -1;          // dernière case peinte (interpolation du tracé)
+let formeDebut = -1;           // case de départ d'une forme en cours (-1 = aucune)
+let formeInstantane = null;    // pixels au départ de la forme (aperçu à réafficher)
+
+// couleurs rapides
+const rapides = ["#ff0000", "#ff8800", "#ffee00", "#00cc44", "#00cccc",
+                 "#0066ff", "#8833ff", "#ff33aa", "#ffffff", "#000000"];
+rapides.forEach((c) => {
+  const b = document.createElement("span");
+  b.className = "couleur-rapide";
+  b.style.background = c;
+  b.addEventListener("click", () => choisirCouleur(c, b));
+  $("palette").appendChild(b);
+});
+function choisirCouleur(c, source) {
+  couleur = c;
+  $("couleurLibre").value = c;
+  document.querySelectorAll(".couleur-rapide").forEach((el) => el.classList.remove("active"));
+  if (source) source.classList.add("active");
+  outil = "pinceau";
+  majOutils();
+}
+$("couleurLibre").addEventListener("input", (ev) => choisirCouleur(ev.target.value, null));
+const outils = { outilPinceau: "pinceau", outilGomme: "gomme", outilCercle: "cercle",
+                 outilCarre: "carre", outilRemplir: "remplir", outilPipette: "pipette" };
+function majOutils() {
+  for (const id in outils) $(id).className = outil === outils[id] ? "primaire" : "";
+}
+for (const id in outils) {
+  $(id).addEventListener("click", () => { outil = outils[id]; majOutils(); });
+}
+$("taillePinceau").addEventListener("change", (ev) => { taillePinceau = +ev.target.value; });
+
+function construireGrille() {
+  const g = $("grilleDessin");
+  g.innerHTML = "";
+  g.style.gridTemplateColumns = "repeat(" + colonnes + ", var(--cellule))";
+  pixels = new Array(lignes * colonnes).fill(null);
+  cellules = [];
+  dernierCase = -1;
+  formeDebut = -1;
+  formeInstantane = null;
+  for (let i = 0; i < lignes * colonnes; i++) {
+    const c = document.createElement("div");
+    c.className = "cellule";
+    c.dataset.index = i;
+    cellules.push(c);
+    g.appendChild(c);
+  }
+  $("tailleGrille").textContent = colonnes + " × " + lignes + " = " + (colonnes * lignes) + " LED";
+  // Changement de géométrie : les trames d'animation ne sont plus valides.
+  if (editee >= 0) { editee = -1; imagesAnima = []; pixelsDiy = pixels; majSlots(); }
+}
+
+// Cases couvertes par le pinceau (ou la gomme) de taille `taillePinceau`,
+// centré sur la case i quand la taille est impaire.
+function casesPinceau(i) {
+  const r = Math.floor(i / colonnes), c = i % colonnes;
+  const demi = Math.floor((taillePinceau - 1) / 2);
+  const liste = [];
+  for (let dr = -demi; dr < taillePinceau - demi; dr++) {
+    for (let dc = -demi; dc < taillePinceau - demi; dc++) {
+      const rr = r + dr, cc = c + dc;
+      if (rr >= 0 && rr < lignes && cc >= 0 && cc < colonnes) liste.push(rr * colonnes + cc);
+    }
+  }
+  return liste;
+}
+function peindreCase(i) {
+  const teinte = outil === "gomme" ? null : couleur;
+  for (const j of casesPinceau(i)) {
+    pixels[j] = teinte;
+    rendreCellule(cellules[j], j);
+  }
+}
+function rendreCellule(cellule, i) {
+  cellule.style.background = pixels[i] || "#23273a";
+  cellule.classList.toggle("teinte", pixels[i] !== null);
+}
+function rendreTout() {
+  for (let i = 0; i < cellules.length; i++) rendreCellule(cellules[i], i);
+}
+
+// Tracé continu sans trous : cases touchées en glissant de iDebut à iFin
+// (Bresenham), première case incluse.
+function ligneCases(iDebut, iFin) {
+  let r = Math.floor(iDebut / colonnes), c = iDebut % colonnes;
+  const rFin = Math.floor(iFin / colonnes), cFin = iFin % colonnes;
+  const dr = Math.abs(rFin - r), dc = Math.abs(cFin - c);
+  const pasR = r < rFin ? 1 : -1, pasC = c < cFin ? 1 : -1;
+  let erreur = dr - dc;
+  const liste = [];
+  for (;;) {
+    liste.push(r * colonnes + c);
+    if (r === rFin && c === cFin) break;
+    const double = erreur * 2;
+    if (double > -dc) { erreur -= dc; r += pasR; }
+    if (double < dr) { erreur += dr; c += pasC; }
+  }
+  return liste;
+}
+
+// Formes (cercle, carré) : boîte englobante = cases de départ et d'arrivée,
+// cercle = ellipse inscrite dans la boîte. L'aperçu repart de l'instantané
+// pris au pointerdown ; la forme est validée telle quelle au relâchement.
+function tracerForme(iFin) {
+  for (let i = 0; i < pixels.length; i++) pixels[i] = formeInstantane[i];
+  const r0 = Math.floor(formeDebut / colonnes), c0 = formeDebut % colonnes;
+  const r1 = Math.floor(iFin / colonnes), c1 = iFin % colonnes;
+  const rg = Math.min(r0, r1), rd = Math.max(r0, r1);
+  const cg = Math.min(c0, c1), cd = Math.max(c0, c1);
+  if (outil === "carre") {
+    for (let r = rg; r <= rd; r++)
+      for (let c = cg; c <= cd; c++) pixels[r * colonnes + c] = couleur;
+  } else {
+    const cx = (cg + cd) / 2, cy = (rg + rd) / 2;
+    const rx = (cd - cg) / 2, ry = (rd - rg) / 2;
+    for (let r = rg; r <= rd; r++) {
+      for (let c = cg; c <= cd; c++) {
+        const dx = rx === 0 ? 0 : (c - cx) / rx;
+        const dy = ry === 0 ? 0 : (r - cy) / ry;
+        if (dx * dx + dy * dy <= 1.0001) pixels[r * colonnes + c] = couleur;
+      }
+    }
+  }
+  rendreTout();
+}
+
+// Remplissage par connexité (4-voisins) de la zone de même couleur.
+function remplirZone(i) {
+  const cible = pixels[i];
+  const remplacement = outil === "gomme" ? null : couleur;
+  if (cible === remplacement) return;
+  const pile = [i];
+  while (pile.length) {
+    const j = pile.pop();
+    if (pixels[j] !== cible) continue;
+    pixels[j] = remplacement;
+    rendreCellule(cellules[j], j);
+    const r = Math.floor(j / colonnes), c = j % colonnes;
+    if (r > 0) pile.push(j - colonnes);
+    if (r < lignes - 1) pile.push(j + colonnes);
+    if (c > 0) pile.push(j - 1);
+    if (c < colonnes - 1) pile.push(j + 1);
+  }
+}
+
+// Pipette : récupère la couleur d'une case existante.
+function pipeter(i) {
+  const c = pixels[i];
+  if (c === null) { toast("case éteinte : rien à pipeter", true); return; }
+  choisirCouleur(c, null);
+}
+
+const grilleDessin = $("grilleDessin");
+function celluleSousPointeur(ev) {
+  // Sur tactile le pointeur reste capturé par la cellule initiale :
+  // on retrouve la cellule sous le doigt via elementFromPoint.
+  let c = ev.target.closest ? ev.target.closest(".cellule") : null;
+  if (!c && document.elementFromPoint) {
+    const el = document.elementFromPoint(ev.clientX, ev.clientY);
+    if (el && el.closest) c = el.closest(".cellule");
+  }
+  return c;
+}
+function finirTrac() {
+  peinture = false;
+  dernierCase = -1;
+  formeDebut = -1;
+  formeInstantane = null;
+}
+grilleDessin.addEventListener("pointerdown", (ev) => {
+  const c = celluleSousPointeur(ev);
+  if (!c) return;
+  const i = +c.dataset.index;
+  ev.preventDefault();
+  if (outil === "remplir") { remplirZone(i); return; }
+  if (outil === "pipette") { pipeter(i); return; }
+  peinture = true;
+  dernierCase = -1;
+  if (outil === "cercle" || outil === "carre") {
+    formeDebut = i;
+    formeInstantane = pixels.slice();
+    tracerForme(i);
+  } else {
+    dernierCase = i;
+    peindreCase(i);
+  }
+});
+grilleDessin.addEventListener("pointermove", (ev) => {
+  if (!peinture) return;
+  const c = celluleSousPointeur(ev);
+  if (!c) return;
+  const i = +c.dataset.index;
+  if (formeDebut >= 0) { tracerForme(i); return; } // aperçu sous le doigt
+  // Tracé continu : on relie la dernière case à la courante, sans trou
+  // quand le doigt ou la souris se déplace vite.
+  for (const j of ligneCases(dernierCase, i)) peindreCase(j);
+  dernierCase = i;
+});
+window.addEventListener("pointerup", finirTrac);
+window.addEventListener("pointercancel", finirTrac);
+
+$("boutonEffacer").addEventListener("click", () => {
+  pixels.fill(null);
+  rendreTout();
+});
+
+// Hexadécimal en ordre colonne par colonne (slot = colonne × lignes + ligne) :
+// mapping vérifié sur la guirlande réelle, sinon l'image arrive transposée.
+function hexTrame(trame) {
+  let hex = "";
+  for (let c = 0; c < colonnes; c++) {
+    for (let r = 0; r < lignes; r++) {
+      hex += (trame[r * colonnes + c] || "#000000").slice(1);
+    }
+  }
+  return hex;
+}
+
+$("boutonEnvoyer").addEventListener("click", async () => {
+  if (!lignes || !colonnes) { toast("grille inconnue : attends la détection", true); return; }
+  const corps = new URLSearchParams({
+    pixels: hexTrame(pixels),
+    motion: $("motion").value,
+    speed: $("vitesseDiy").value,
+    bri: $("briDiy").value,
+    fit: $("ajustement").value,
+  });
+  try {
+    toast("envoi en cours…");
+    const rep = await api("/api/upload", { method: "POST", body: corps });
+    toast("motif envoyé : " + rep.motif + " LED");
+  } catch (err) { toast(err.message, true); }
+});
+
+// ---------- animation native ----------
+// La grille de dessin est partagée : elle édite soit le motif DIY,
+// soit la trame d'animation sélectionnée (editee >= 0).
+let imagesAnima = [];   // trames : tableau de couleurs (ou null), ordre r*colonnes+c
+let editee = -1;        // -1 = édition du motif DIY, sinon index de trame
+let pixelsDiy = [];     // tampon du motif DIY
+
+function majSlots() {
+  const zone = $("slotsAnima");
+  zone.innerHTML = "";
+  if (editee >= 0) {
+    // Retour au motif DIY : sans lui, impossible de quitter l'édition d'une
+    // image d'animation autrement qu'en retirant les images ou en effaçant.
+    const retour = document.createElement("button");
+    retour.textContent = "← motif DIY";
+    retour.addEventListener("click", () => afficherImage(-1));
+    zone.appendChild(retour);
+  }
+  imagesAnima.forEach((trame, k) => {
+    const b = document.createElement("button");
+    b.textContent = k + 1;
+    if (k === editee) b.className = "primaire";
+    b.addEventListener("click", () => afficherImage(k));
+    zone.appendChild(b);
+  });
+  $("legendeAnima").textContent = editee >= 0
+    ? "édition : image " + (editee + 1) + "/" + imagesAnima.length
+    : "édition : motif DIY";
+}
+
+function afficherImage(k) {
+  if (editee >= 0) imagesAnima[editee] = pixels;
+  else pixelsDiy = pixels;
+  if (k < 0) pixels = pixelsDiy;
+  else pixels = imagesAnima[k].slice();
+  editee = k;
+  rendreTout();
+  majSlots();
+}
+
+// Ajoute une trame à la fin de l'animation et l'affiche. source="vierge"
+// crée une trame vierge ; sinon copie de la dernière image (dernière trame,
+// ou le motif affiché s'il n'y a pas encore de trame).
+function ajouterTrame(source) {
+  if (!lignes || !colonnes) { toast("grille inconnue : attends la détection", true); return; }
+  if (imagesAnima.length >= 8) { toast("8 images maximum", true); return; }
+  if (editee >= 0) imagesAnima[editee] = pixels; // fige l'édition en cours
+  let trame;
+  if (source === "vierge") {
+    trame = new Array(lignes * colonnes).fill(null);
+  } else {
+    const derniere = imagesAnima.length ? imagesAnima[imagesAnima.length - 1] : pixels;
+    trame = derniere.slice();
+  }
+  imagesAnima.push(trame);
+  afficherImage(imagesAnima.length - 1);
+}
+
+$("boutonImageVierge").addEventListener("click", () => ajouterTrame("vierge"));
+$("boutonCopierImage").addEventListener("click", () => ajouterTrame("copie"));
+
+$("boutonRetirerImage").addEventListener("click", () => {
+  if (!imagesAnima.length) { toast("aucune image à retirer", true); return; }
+  const k = imagesAnima.length - 1;
+  imagesAnima.pop();
+  if (editee === k) afficherImage(imagesAnima.length - 1); // -1 → retour au motif DIY
+  else majSlots();
+});
+
+$("boutonEnvoyerAnim").addEventListener("click", async () => {
+  if (!lignes || !colonnes) { toast("grille inconnue : attends la détection", true); return; }
+  if (!imagesAnima.length) { toast("dessine d'abord une image", true); return; }
+  if (editee >= 0) imagesAnima[editee] = pixels;
+  const hexs = imagesAnima.map(hexTrame);
+  try {
+    toast("envoi de l'animation…");
+    const rep = await api("/api/anim", {
+      method: "POST",
+      body: new URLSearchParams({ images: hexs.join(","), fit: $("ajustement").value, speed: $("vitesseAnim").value }),
+    });
+    toast("animation envoyée : " + rep.images + " images");
+  } catch (err) { toast(err.message, true); }
+});
+
+// ---------- bibliothèque ----------
+async function enregistrer(type) {
+  if (!lignes || !colonnes) { toast("grille inconnue : attends la détection", true); return; }
+  if (type === "fixe" && editee >= 0) {
+    // Piège : le motif affiché est alors une image d'animation ; l'enregistrer
+    // comme fixe écraserait l'animation avec une seule image.
+    const ok = confirm("tu édites l'image " + (editee + 1) + "/" + imagesAnima.length +
+      " de l'animation : ce bouton n'enregistre que cette image, en motif fixe — " +
+      "l'animation complète ne sera pas sauvegardée. Pour enregistrer toute " +
+      "l'animation, utilise « enregistrer l'animation » dans la section Animation.\n\n" +
+      "Enregistrer quand même cette seule image ?");
+    if (!ok) return;
+  }
+  const nature = type === "anim" ? "animation" : "motif";
+  const nom = (prompt("nom de l'" + nature + " :") || "").trim();
+  if (!nom) { toast("nom vide : enregistrement annulé", true); return; }
+  if (type === "anim") {
+    if (!imagesAnima.length) { toast("dessine d'abord une image", true); return; }
+    if (editee >= 0) imagesAnima[editee] = pixels;
+  }
+  const corps = new URLSearchParams({
+    nom,
+    type,
+    images: type === "anim" ? imagesAnima.map(hexTrame).join(",") : hexTrame(pixels),
+    fit: $("ajustement").value,
+  });
+  // Dimensions de la grille au moment de la sauvegarde : la réédition
+  // recadre la grille comme à la création.
+  corps.set("largeur", colonnes);
+  corps.set("hauteur", lignes);
+  if (type === "fixe") {
+    corps.set("motion", $("motion").value);
+    corps.set("speed", $("vitesseDiy").value);
+    corps.set("bri", $("briDiy").value);
+  } else {
+    corps.set("speed", $("vitesseAnim").value);
+  }
+  try {
+    await api("/api/bibliotheque/sauver", { method: "POST", body: corps });
+    toast("« " + nom + " » enregistré dans la bibliothèque");
+    chargerBibliotheque();
+  } catch (err) { toast(err.message, true); }
+}
+
+// Parsing d'un fichier de la bibliothèque (lignes « cle: valeur », une ligne
+// img par image). Le nom ne peut pas contenir de « : » ni de saut de ligne
+// (nettoyé côté firmware), donc la première occurrence sépare clé et valeur.
+function parserFichierBiblio(texte) {
+  const entier = (v) => { const n = parseInt(v, 10); return Number.isFinite(n) ? n : null; };
+  const el = { type: "", nom: "", fit: "", largeur: 0, hauteur: 0,
+               motion: null, speed: null, bri: null, images: [] };
+  for (const ligneBrute of texte.split("\n")) {
+    const ligne = ligneBrute.replace(/\r+$/, "");
+    const pos = ligne.indexOf(": ");
+    if (pos <= 0) continue;
+    const cle = ligne.slice(0, pos);
+    const valeur = ligne.slice(pos + 2);
+    if (cle === "img") { if (valeur) el.images.push(valeur); }
+    else if (cle === "type") el.type = valeur;
+    else if (cle === "nom") el.nom = valeur;
+    else if (cle === "fit") el.fit = valeur;
+    else if (cle === "largeur") el.largeur = entier(valeur) || 0;
+    else if (cle === "hauteur") el.hauteur = entier(valeur) || 0;
+    else if (cle === "motion") el.motion = entier(valeur);
+    else if (cle === "speed") el.speed = entier(valeur);
+    else if (cle === "bri") el.bri = entier(valeur);
+  }
+  return el;
+}
+
+// Hex (ordre colonnes, 6 caractères par pixel, comme hexTrame) -> trame en
+// ordre r*colonnes+c. « 000000 » est indiscernable de « éteint » sur le fil :
+// il devient null (état neutre de la grille).
+function trameDepuisHex(hex, largeur, hauteur) {
+  const trame = new Array(largeur * hauteur).fill(null);
+  let k = 0;
+  for (let c = 0; c < largeur; c++) {
+    for (let r = 0; r < hauteur; r++) {
+      const piece = hex.slice(k, k + 6);
+      k += 6;
+      if (piece.length === 6 && piece !== "000000") trame[r * largeur + c] = "#" + piece;
+    }
+  }
+  return trame;
+}
+
+// Réédition : recharge une entrée de la bibliothèque dans l'éditeur (motif
+// DIY ou animation), en recadrant la grille sur la taille de création si
+// besoin. La réponse est du texte brut : fetch direct, pas api() (JSON).
+async function reedituerElement(nom) {
+  let res;
+  try {
+    res = await fetch("/api/bibliotheque/lire?nom=" + encodeURIComponent(nom));
+  } catch { toast("lecture impossible : réseau ?", true); return; }
+  if (!res.ok) {
+    let message = "HTTP " + res.status;
+    try { const j = await res.json(); if (j.error) message = j.error; } catch { /* réponse vide */ }
+    toast(message, true);
+    return;
+  }
+  const el = parserFichierBiblio(await res.text());
+  if (!el.images.length) { toast("« " + nom + " » : aucune image dans le fichier", true); return; }
+
+  // Recadrage : une entrée enregistrée sur une autre taille récupère sa grille.
+  if (el.largeur > 0 && el.hauteur > 0 && (el.largeur !== colonnes || el.hauteur !== lignes)) {
+    colonnes = el.largeur;
+    lignes = el.hauteur;
+    construireGrille(); // remet pixels/imagesAnima/pixelsDiy à neuf
+  }
+  const attendu = colonnes * lignes * 6;
+  if (el.images.some((hex) => hex.length !== attendu)) {
+    toast("« " + nom + " » : taille incompatible avec la grille " + colonnes + " × " + lignes, true);
+    return;
+  }
+
+  const trames = el.images.map((hex) => trameDepuisHex(hex, colonnes, lignes));
+  if (el.type === "anim") {
+    imagesAnima = trames;
+    editee = trames.length ? 0 : -1;
+    if (editee >= 0) pixels = trames[0].slice();
+    if (el.speed !== null) {
+      $("vitesseAnim").value = el.speed;
+      $("vitesseAnimVal").textContent = el.speed;
+    }
+  } else if (el.type === "fixe") {
+    pixelsDiy = trames[0];
+    editee = -1;
+    pixels = pixelsDiy;
+    if (el.motion !== null) $("motion").value = el.motion;
+    if (el.speed !== null) $("vitesseDiy").value = el.speed;
+    if (el.bri !== null) $("briDiy").value = el.bri;
+  } else {
+    toast("« " + nom + " » : type inconnu (« " + el.type + " »)", true);
+    return;
+  }
+  if (el.fit === "repeat" || el.fit === "stretch") $("ajustement").value = el.fit;
+  rendreTout();
+  majSlots();
+  toast("« " + (el.nom || nom) + " » rechargé dans l'éditeur");
+}
+
+async function chargerBibliotheque() {
+  let rep;
+  try { rep = await api("/api/bibliotheque"); } catch { return; }
+  const zone = $("listeBiblio");
+  zone.innerHTML = "";
+  if (!rep.elements || !rep.elements.length) {
+    const p = document.createElement("span");
+    p.className = "muet";
+    p.textContent = "bibliothèque vide";
+    zone.appendChild(p);
+    return;
+  }
+  for (const el of rep.elements) {
+    const ligne = document.createElement("div");
+    ligne.className = "biblio-element";
+    // Case à cocher : sert à « exporter la sélection » (plusieurs entrées
+    // d'un coup). La sélection est perdue au rafraîchissement (rendu neuf).
+    const caseA = document.createElement("input");
+    caseA.type = "checkbox";
+    caseA.className = "caseBiblio";
+    caseA.dataset.nom = el.nom;
+    caseA.setAttribute("aria-label", "sélectionner " + el.nom);
+    const nom = document.createElement("span");
+    nom.className = "biblio-nom";
+    nom.textContent = el.nom;
+    const detail = document.createElement("span");
+    detail.className = "muet";
+    detail.textContent = (el.type === "anim" ? "animation" : "fixe") + " · " + el.images + " image(s)";
+    const boutonExporter = document.createElement("button");
+    boutonExporter.textContent = "exporter";
+    boutonExporter.addEventListener("click", () => exporterUneEntreeBibliotheque(el.nom));
+    const reediter = document.createElement("button");
+    reediter.textContent = "rééditer";
+    reediter.addEventListener("click", () => reedituerElement(el.nom));
+    const envoyer = document.createElement("button");
+    envoyer.textContent = "renvoyer";
+    envoyer.addEventListener("click", async () => {
+      try {
+        await api("/api/bibliotheque/envoyer", {
+          method: "POST",
+          body: new URLSearchParams({ nom: el.nom }),
+        });
+        toast("« " + el.nom + " » envoyé à la guirlande");
+      } catch (err) { toast(err.message, true); }
+    });
+    const supprimer = document.createElement("button");
+    supprimer.textContent = "supprimer";
+    supprimer.addEventListener("click", async () => {
+      if (!confirm("supprimer « " + el.nom + " » ?")) return;
+      try {
+        await api("/api/bibliotheque/supprimer", {
+          method: "POST",
+          body: new URLSearchParams({ nom: el.nom }),
+        });
+        toast("« " + el.nom + " » supprimé");
+        chargerBibliotheque();
+      } catch (err) { toast(err.message, true); }
+    });
+    ligne.appendChild(caseA);
+    ligne.appendChild(nom);
+    ligne.appendChild(detail);
+    ligne.appendChild(boutonExporter);
+    ligne.appendChild(reediter);
+    ligne.appendChild(envoyer);
+    ligne.appendChild(supprimer);
+    zone.appendChild(ligne);
+  }
+}
+
+// ---------- export / import de la bibliothèque ----------
+// Export : rassemble des entrées de la bibliothèque dans un fichier JSON
+// téléchargé par le navigateur — à l'unité (bouton de la carte), en
+// sélection (cases à cocher) ou toutes d'un coup. Chaque entrée est relue
+// via la même route « lire » que la réédition : exporté = exactement ce qui
+// est écrit. Un fichier exporté s'importe tel quel, un ou plusieurs à la fois.
+async function lireEntreesBiblio(noms) {
+  const exportees = [];
+  const ignorees = [];
+  for (const nom of noms) {
+    let res;
+    try {
+      res = await fetch("/api/bibliotheque/lire?nom=" + encodeURIComponent(nom));
+    } catch { ignorees.push(nom + " (lecture impossible)"); continue; }
+    if (!res.ok) { ignorees.push(nom + " (HTTP " + res.status + ")"); continue; }
+    const f = parserFichierBiblio(await res.text());
+    const exportee = { type: f.type, nom: f.nom || nom, fit: f.fit, images: f.images };
+    // Les anciennes entrées sans géométrie ne portent ni largeur ni hauteur :
+    // à la réimportation, la sauvegarde les reconstitue telles quelles.
+    if (f.largeur > 0 && f.hauteur > 0) {
+      exportee.largeur = f.largeur;
+      exportee.hauteur = f.hauteur;
+    }
+    if (f.type === "fixe") {
+      exportee.motion = f.motion;
+      exportee.speed = f.speed;
+      exportee.bri = f.bri;
+    } else if (f.type === "anim" && f.speed !== null) {
+      exportee.speed = f.speed;
+    }
+    exportees.push(exportee);
+  }
+  return { exportees, ignorees };
+}
+
+function nomExploitable(nom) {
+  return nom.replace(/[^a-zA-Z0-9_-]+/g, "_").slice(0, 40) || "entree";
+}
+
+async function telechargerExport(exportees, ignorees, suffixe) {
+  if (!exportees.length) {
+    toast(ignorees.length
+      ? "aucun élément lisible : " + ignorees.join(", ")
+      : "rien à exporter", true);
+    return;
+  }
+  const paquet = {
+    format: "hellofairy-bibliotheque",
+    version: 1,
+    exporte: new Date().toISOString(),
+    elements: exportees,
+  };
+  const blob = new Blob([JSON.stringify(paquet, null, 2)], { type: "application/json" });
+  const url = URL.createObjectURL(blob);
+  const lien = document.createElement("a");
+  lien.href = url;
+  lien.download = "hellofairy-" + suffixe + "-" + new Date().toISOString().slice(0, 10) + ".json";
+  document.body.appendChild(lien);
+  lien.click();
+  lien.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  toast("« " + exportees.length + " élément(s) exporté(s) »" +
+        (ignorees.length ? " — " + ignorees.length + " ignoré(s) : " + ignorees.join(", ") : ""));
+}
+
+// « tout exporter » : toutes les entrées de la bibliothèque.
+async function exporterTouteBibliotheque() {
+  let rep;
+  try { rep = await api("/api/bibliotheque"); }
+  catch (err) { toast(err.message, true); return; }
+  const noms = (rep.elements || []).map((el) => el.nom);
+  if (!noms.length) { toast("bibliothèque vide : rien à exporter", true); return; }
+  const { exportees, ignorees } = await lireEntreesBiblio(noms);
+  await telechargerExport(exportees, ignorees, "bibliotheque");
+}
+
+// « exporter la sélection » : les entrées cochées sur les cartes.
+async function exporterSelectionBibliotheque() {
+  const cases = document.querySelectorAll(".caseBiblio:checked");
+  const noms = Array.from(cases).map((c) => c.dataset.nom);
+  if (!noms.length) { toast("coche au moins une entrée à exporter", true); return; }
+  const { exportees, ignorees } = await lireEntreesBiblio(noms);
+  await telechargerExport(exportees, ignorees,
+    noms.length === 1 ? nomExploitable(noms[0]) : "selection-" + noms.length);
+}
+
+// Bouton « exporter » d'une carte : cette entrée seule.
+async function exporterUneEntreeBibliotheque(nom) {
+  const { exportees, ignorees } = await lireEntreesBiblio([nom]);
+  await telechargerExport(exportees, ignorees, nomExploitable(nom));
+}
+
+// Validation miroir des gardes du firmware (route « sauver ») : erreurs
+// claires sans gaspiller d'aller-retour. Le firmware reste l'arbitre final
+// (nombre d'images d'une animation, nettoyage du nom, heap).
+function raisonImportInvalide(el) {
+  if (!el || typeof el !== "object") return "entrée invalide";
+  if (el.type !== "fixe" && el.type !== "anim") return "type inconnu";
+  if (typeof el.nom !== "string" || !el.nom.trim()) return "nom manquant";
+  if (!Array.isArray(el.images) || !el.images.length) return "aucune image";
+  if (!el.images.every((h) => typeof h === "string" && /^[0-9a-fA-F]+$/.test(h))) {
+    return "pixels non hexadécimaux";
+  }
+  if (el.largeur > 0 && el.hauteur > 0) {
+    const attendu = el.largeur * el.hauteur * 6;
+    if (!el.images.every((h) => h.length === attendu)) {
+      return "dimensions incohérentes avec les pixels";
+    }
+  }
+  return null;
+}
+
+// Import : un POST « sauver » par entrée, séquentiellement (un seul POST
+// volumineux à la fois — le tas de l'ESP32 est la contrainte). Un même nom
+// remplace l'entrée existante, comme la sauvegarde ordinaire. Renvoie le
+// bilan du fichier ; les problèmes de fichier entier partent dans « refus ».
+async function importerFichierBiblio(fichier) {
+  const bilan = { importes: 0, ignorees: [], refus: [] };
+  let texte;
+  try { texte = await fichier.text(); }
+  catch { bilan.refus.push(fichier.name + " (lecture impossible)"); return bilan; }
+  let paquet;
+  try { paquet = JSON.parse(texte); }
+  catch { bilan.refus.push(fichier.name + " (JSON invalide)"); return bilan; }
+  if (!paquet || paquet.format !== "hellofairy-bibliotheque") {
+    bilan.refus.push(fichier.name + " (pas une exportation hellofairy)");
+    return bilan;
+  }
+  const elements = Array.isArray(paquet.elements) ? paquet.elements : [];
+  if (!elements.length) { bilan.refus.push(fichier.name + " (aucun élément)"); return bilan; }
+
+  const valides = [];
+  for (const el of elements) {
+    const raison = raisonImportInvalide(el);
+    if (raison) {
+      bilan.ignorees.push(((el && typeof el.nom === "string" && el.nom) || "?") + " (" + raison + ")");
+    } else {
+      valides.push(el);
+    }
+  }
+
+  for (const el of valides) {
+    const corps = new URLSearchParams({
+      nom: el.nom,
+      type: el.type,
+      images: el.images.join(","),
+      fit: el.fit || "",
+    });
+    if (el.largeur > 0 && el.hauteur > 0) {
+      corps.set("largeur", el.largeur);
+      corps.set("hauteur", el.hauteur);
+    }
+    if (el.speed !== null && el.speed !== undefined) corps.set("speed", el.speed);
+    if (el.type === "fixe") {
+      if (el.motion !== null && el.motion !== undefined) corps.set("motion", el.motion);
+      if (el.bri !== null && el.bri !== undefined) corps.set("bri", el.bri);
+    }
+    try {
+      await api("/api/bibliotheque/sauver", { method: "POST", body: corps });
+      bilan.importes++;
+    } catch (err) {
+      bilan.refus.push(el.nom + " (" + err.message + ")");
+    }
+  }
+  return bilan;
+}
+
+$("boutonEnregistrerFixe").addEventListener("click", () => enregistrer("fixe"));
+$("boutonEnregistrerAnim").addEventListener("click", () => enregistrer("anim"));
+$("boutonRafraichirBiblio").addEventListener("click", chargerBibliotheque);
+$("boutonToutExporterBiblio").addEventListener("click", exporterTouteBibliotheque);
+$("boutonSelectionExporterBiblio").addEventListener("click", exporterSelectionBibliotheque);
+$("boutonImporterBiblio").addEventListener("click", () => $("fichierImportBiblio").click());
+// Import de un ou plusieurs fichiers à la fois, séquentiellement.
+$("fichierImportBiblio").addEventListener("change", async (ev) => {
+  const fichiers = Array.from(ev.target.files || []);
+  ev.target.value = ""; // permet d'importer deux fois les mêmes fichiers de suite
+  if (!fichiers.length) return;
+  const bouton = $("boutonImporterBiblio");
+  bouton.disabled = true;
+  let importes = 0;
+  const ignorees = [];
+  const refus = [];
+  try {
+    for (const fichier of fichiers) {
+      const bilan = await importerFichierBiblio(fichier);
+      importes += bilan.importes;
+      ignorees.push(...bilan.ignorees);
+      refus.push(...bilan.refus);
+    }
+  } finally {
+    bouton.disabled = false;
+  }
+  const prefixe = fichiers.length > 1
+    ? "import : " + importes + " élément(s) importé(s) depuis " + fichiers.length + " fichier(s)"
+    : "import : " + importes + " élément(s) importé(s)";
+  let message = prefixe;
+  if (ignorees.length) message += ", " + ignorees.length + " ignoré(s)";
+  if (refus.length) message += ", " + refus.length + " refusé(s)";
+  toast(message, ignorees.length > 0 || refus.length > 0);
+  if (ignorees.length) console.warn("import — ignorés :", ignorees);
+  if (refus.length) console.warn("import — refusés :", refus);
+  chargerBibliotheque();
+});
+chargerBibliotheque();
+
+// construction de la grille dès détection de la géométrie. La géométrie de
+// l'appareil est suivie à part (geoAppareil) : une grille recadrée à la main
+// pour une réédition n'est pas remise d'office par cette sonde, tant que
+// l'appareil lui-même ne change pas.
+let geoAppareil = { l: 0, co: 0 };
+setInterval(() => {
+  api("/api/info").then((i) => {
+    if (!i.valide || !i.leds) return;
+    let l = i.lignes, co = i.colonnes;
+    if (!l || !co) { l = 1; co = i.leds; } // repli ruban 1 rangée si géométrie inconnue
+    if (l === geoAppareil.l && co === geoAppareil.co) return;
+    geoAppareil = { l, co };
+    if (l !== lignes || co !== colonnes) {
+      lignes = l; colonnes = co;
+      construireGrille();
+    }
+  }).catch(() => {});
+}, 3000);
+</script>
+</body>
+</html>

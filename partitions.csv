@@ -1,0 +1,12 @@
+# Schéma de partitions pour carte ESP32 4 Mo, compatible OTA :
+# - deux slots applicatifs (ota_0 / ota_1) : l'OTA réseau (/api/update)
+#   écrit toujours le slot inactif, le bootloader démarre sur le slot valide.
+#   Une écriture ratée ne brick jamais la carte.
+# - LittleFS (partition spiffs, 448 Ko) pour l'interface web et, plus tard,
+#   les motifs enregistrés.
+# Nom,    type, subtype, offset,    taille,
+nvs,      data, nvs,     0x9000,   0x5000,
+otadata,  data, ota,     0xE000,   0x2000,
+ota_0,    app,  ota_0,   0x10000,  0x1C0000,
+ota_1,    app,  ota_1,   0x1D0000, 0x1C0000,
+spiffs,   data, spiffs,  0x390000, 0x70000,

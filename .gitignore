@@ -1,0 +1,11 @@
+.pio/
+.pioenvs/
+.playwright-mcp/
+.vscode/
+.idea/
+__pycache__/
+*.pyc
+venv/
+
+# Configuration WiFi locale (modèle : src/fairy_config.h.example)
+src/fairy_config.h
