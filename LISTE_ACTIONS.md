@@ -142,6 +142,38 @@ est noté au fur et à mesure. La carte ESP32 est branchée en USB (192.168.0.13
       fil HA 818595, app officielle, vfxsoup, NimBLE-Arduino, PlatformIO/espressif32).
 - [x] Commit initial poussé sur `main`.
 
+## 9. Spectacle : enchaîner plusieurs animations DIY (demande du 2026-12-20)
+
+- [x] Conception : un « Spectacle » est une playlist d'entrées de la bibliothèque (motifs et
+      animations indifféremment), jouée en boucle par l'ESP32 lui-même — le téléphone peut
+      s'éteindre sans couper l'éclairage.
+- [x] Firmware (`src/main.cpp`) : bloc spectacle — lecture/écriture de `/spectacle.txt` sur
+      LittleFS (un pas par ligne « nom;duree »), routes `GET/POST /api/spectacle` (état et
+      enregistrement de la liste), `POST /api/spectacle/demarrer` et `POST
+      /api/spectacle/arreter`, et `spectaclePoll()` appelé par `loop()` (envoi du pas courant,
+      puis pas suivant après sa durée, en boucle). Garde : pas envoyé pendant un OTA ; le
+      spectacle reprend tout seul après reconnexion BLE.
+- [x] UI (`data/index.html`) : section « Spectacle » entre « Animation » et « Bibliothèque » —
+      sélecteur alimenté par la bibliothèque, ajout/retrait de pas, durée éditable par pas
+      (1 à 3600 s), remontée/descente, enregistrement, lancer/stop avec état affiché ; la liste
+      est rechargée depuis la carte à l'ouverture de la page.
+- [x] Validations : suite native 29/29, syntaxe JS OK, build esp32dev vert, firmware + LittleFS
+      flashés. Carte 192.168.0.131 : 22/22 (`/tmp/opencode/test_spectacle.py`) — enregistrement
+      de 2 pas, lecture, lancement (actif=true), arrêt, durées relues, noms inconnus et durée 0
+      refusés (400), liste vide = suppression, UI servie avec `#listeSpectacle` ; capture série
+      pendant la lecture : exactement 2 envois (« pas envoyé : spect-a », « pas envoyé :
+      spect-b »), rien après l'arrêt. Premier passage du test raté à cause du test lui-même
+      (demarrer/arreter envoyés en GET au lieu de POST → 404 « route inconnue » du serveur).
+- [x] Vérification navigateur sur carte : select peuplé depuis la bibliothèque, ajout de 2 pas,
+      durée éditée (10 → 5), enregistrement (toast + carte), persistance après rechargement,
+      lancer (état « en cours », boutons basculés, carte active 4 s après), stop (état « arrêtée »).
+- [x] Incident bibliothèque : le flash LittleFS du lot (uploadfs) réécrit toute la partition et
+      a effacé les entrées de la carte (Sapinclr, cdo-coeur) — bibliothèque restaurée à
+      l'identique depuis l'export de sauvegarde de l'utilisateur (`hellofairy2.json`,
+      Téléchargements) via la route « sauver » : pixels vérifiés image par image.
+      Règle dorée désormais : avant tout `uploadfs`, exporter la bibliothèque de la carte
+      (ou relire chaque entrée via `/api/bibliotheque/lire`) et la restaurer après le flash.
+
 ## Avancement
 
 - [x] 2026-12-20 — Liste créée, carte sondée (en ligne, 20×20, 2 animations en bibliothèque).
@@ -181,6 +213,12 @@ est noté au fur et à mesure. La carte ESP32 est branchée en USB (192.168.0.13
 - [x] 2026-12-20 — Captures d'écran de l'interface web ajoutées au README : dossier `captures/`
       (page complète, contrôles, dessin DIY avec motif peint, édition d'animation sur cdo-coeur,
       bibliothèque) et section « Aperçu de l'interface » après l'introduction.
+
+- [x] 2026-12-20 — Point 9 clos : Spectacle (playlist DIY jouée en boucle par la carte) —
+      firmware + UI + routes, carte 22/22 avec preuve série des envois, UI vérifiée au navigateur.
+      Au passage : bibliothèque de la carte effacée par l'uploadfs du lot, restaurée à
+      l'identique depuis l'export de sauvegarde de l'utilisateur (règle : sauvegarder la
+      bibliothèque avant tout uploadfs).
 
 Lot du 2026-12-20 : les 4 points initiaux sont traités. Point 5 (export/import) ajouté, puis
 affiné sur demande (export à l'unité / en sélection / tout, import multi-fichiers) et clos le
