@@ -1148,13 +1148,16 @@ static void handleBibliothequeSupprimer() {
 
 struct PasSpectacle {
     std::string nom;
-    int duree = 10; // secondes jouées avant de passer au pas suivant
+    // Durée d'affichage d'un dessin, en centièmes de seconde (25 à 400, soit
+    // 0,25 s à 4 s). Un quart de seconde est trop fin pour un entier de
+    // secondes : d'où l'encodage en centièmes.
+    int duree = 100; // 100 centièmes = 1 s
 };
 
 const char SPECTACLE_FICHIER[] = "/spectacle.txt";
 const size_t SPECTACLE_PAS_MAX = 32;
-const int SPECTACLE_DUREE_MIN = 1;
-const int SPECTACLE_DUREE_MAX = 3600;
+const int SPECTACLE_DUREE_MIN = 25;  // 0,25 s par dessin
+const int SPECTACLE_DUREE_MAX = 400; // 4 s par dessin
 
 bool spectacleActif = false;
 std::vector<PasSpectacle> spectaclePas;
@@ -1182,12 +1185,10 @@ static bool lirePasSpectacle(const std::string& ligne, PasSpectacle& pas, std::s
     pas.nom = sansEspacesBord(ligne.substr(0, sep));
     const std::string dureeTexte = sansEspacesBord(ligne.substr(sep + 1));
     if (dureeTexte.empty()) { erreur = "durée manquante"; return false; }
+    // La durée voyage en centièmes de seconde (nom;duree en centièmes).
     int duree = atoi(dureeTexte.c_str());
     if (duree < SPECTACLE_DUREE_MIN || duree > SPECTACLE_DUREE_MAX) {
-        char msg[64];
-        snprintf(msg, sizeof(msg), "durée %d hors bornes (%d à %d s)", duree,
-                 SPECTACLE_DUREE_MIN, SPECTACLE_DUREE_MAX);
-        erreur = msg;
+        erreur = "durée hors bornes (0,25 à 4 s par dessin)";
         return false;
     }
     pas.duree = duree;
@@ -1224,7 +1225,7 @@ static bool lireFichierSpectacle(std::vector<PasSpectacle>& pas, std::string& er
 static int ecrireFichierSpectacle(const std::vector<PasSpectacle>& pas) {
     File f = LittleFS.open(SPECTACLE_FICHIER, "w");
     if (!f) return 500;
-    f.println("# spectacle : un pas par ligne — nom;duree en secondes");
+    f.println("# spectacle : un pas par ligne — nom;duree en centièmes de seconde (25 à 400)");
     for (const PasSpectacle& p : pas) {
         f.print(p.nom.c_str());
         f.print(';');
@@ -1355,10 +1356,11 @@ static void spectaclePoll() {
     if (code != 0) {
         Serial.printf("[spectacle] pas ignoré (%d) : %s\n", code, erreur.c_str());
     } else {
-        Serial.printf("[spectacle] pas envoyé : %s (%d s)\n", pas.nom.c_str(), pas.duree);
+        Serial.printf("[spectacle] pas envoyé : %s (%d ms)\n", pas.nom.c_str(), pas.duree * 10);
     }
     spectacleIdx = (spectacleIdx + 1) % spectaclePas.size();
-    spectacleProchainMs = millis() + (uint32_t)pas.duree * 1000UL;
+    // La durée est en centièmes de seconde : ×10 pour des millisecondes.
+    spectacleProchainMs = millis() + (uint32_t)pas.duree * 10UL;
 }
 
 // ---------------------------------------------------------------------

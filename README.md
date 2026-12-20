@@ -41,8 +41,8 @@ l'app, soit notre ESP32. Une fois l'ESP32 en place :
   réédition, suppression, **export/import JSON** (à l'unité, par sélection ou tout)d'un coup,
   multi-fichiers à l'import.
 - **Spectacle** : on enchaîne des motifs et des animations en une playlist (durée réglable par
-  pas), que **l'ESP32 rejoue en boucle seul** — le téléphone peut s'éteindre sans couper
-  l'éclairage.
+  pas, de 0,25 s à 4 s), que **l'ESP32 rejoue en boucle seul** — le téléphone peut s'éteindre
+  sans couper l'éclairage.
 - **Mise à jour OTA** : firmware et interface web par le réseau, partitions à deux slots —
   une écriture ratée ne brick jamais la carte.
 - **Robustesse** : reconnexion BLE avec backoff exponentiel, watchdog d'accusés de réception,
@@ -170,14 +170,16 @@ img: <hex RGB à plat>     ← une ligne PAR image (2 à 8 pour une animation)
 ### Spectacle : playlist jouée par la carte
 
 Un « Spectacle » est une liste de pas — chacun pointant vers une entrée de la bibliothèque
-(motif fixe ou animation, indifféremment) avec une durée en secondes — persistée dans
-`/spectacle.txt` (une ligne « nom;duree » par pas). La playlist est **jouée par l'ESP32
-lui-même**, pas par le navigateur : une fois lancée, la carte envoie le pas courant, attend sa
-durée, envoie le pas suivant, et boucle — le téléphone peut s'éteindre ou quitter la page sans
-couper l'éclairage. Des garde-fous l'entourent : pas d'envoi pendant une mise à jour OTA (la
-lecture reprend toute seule après), relecture du fichier à chaque lancement, noms inconnus
-ou durée hors bornes refusés à l'enregistrement. L'état d'exécution (actif / arrêté) est exposé
-par l'API et affiché dans l'UI.
+(motif fixe ou animation, indifféremment) avec une durée — persistée dans `/spectacle.txt`
+(une ligne « nom;duree » par pas, durée en **centièmes de seconde** : 25 à 400, soit 0,25 s à
+4 s). La playlist est **jouée par l'ESP32 lui-même**, pas par le navigateur : une fois lancée,
+la carte envoie le pas courant, attend sa durée, envoie le pas suivant, et boucle — le téléphone
+peut s'éteindre ou quitter la page sans couper l'éclairage. Le tempo est dosé par l'ESP32 :
+l'octet tempo de la guirlande (0-100) ne porte pas de granularité milliseconde. Des garde-fous
+l'entourent : pas d'envoi pendant une mise à jour OTA (la lecture reprend toute seule après),
+relecture du fichier à chaque lancement, noms inconnus ou durée hors bornes refusés à
+l'enregistrement. L'état d'exécution (actif / arrêté) est exposé par l'API et affiché dans
+l'UI.
 
 ### Interface web (`data/index.html`)
 
@@ -195,8 +197,9 @@ d'édition (confirmation demandée), et un bouton « ← motif DIY » permet de 
 perdre ses images.
 
 L'UI comprend aussi une section « Spectacle » : on ajoute des pas depuis la bibliothèque (nom +
-durée éditable par pas, remontée/descente, retrait), on enregistre la playlist, puis on la
-lance ou on l'arrête — l'état affiché reflète ce que fait la carte.
+durée éditable par pas en secondes, de 0,25 à 4, conversion en centièmes à l'envoi, remontée/
+descente, retrait), on enregistre la playlist, puis on la lance ou on l'arrête — l'état affiché
+reflète ce que fait la carte.
 
 ### Mise à jour OTA
 

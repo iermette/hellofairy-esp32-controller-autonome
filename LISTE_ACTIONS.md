@@ -174,6 +174,23 @@ est noté au fur et à mesure. La carte ESP32 est branchée en USB (192.168.0.13
       Règle dorée désormais : avant tout `uploadfs`, exporter la bibliothèque de la carte
       (ou relire chaque entrée via `/api/bibliotheque/lire`) et la restaurer après le flash.
 
+## 10. Tempo du Spectacle : durée paramétrable 0,25 s – 4 s par pas (demande du 2026-12-20)
+
+- [x] Constat : la durée d'un pas était en secondes entières (1–3600, défaut 10) — le quart de
+      seconde demandé n'y entrait pas. Le protocole BLE de la guirlande ne porte qu'un octet
+      tempo 0-100 sans granularité milliseconde : seul un timing porté par l'ESP32 tient la
+      plage 0,25 s – 4 s.
+- [x] Firmware (`src/main.cpp`) : durée encodée en centièmes de seconde (25–400 = 0,25–4 s),
+      parsing et persistance adaptés, `spectaclePoll` attend `duree × 10 ms` avant le pas
+      suivant ; valeurs hors bornes ou non numériques refusées (400) à l'enregistrement.
+- [x] UI (`data/index.html`) : champ de durée en secondes (0,25–4, pas 0,25), conversion
+      ×100 à l'envoi et ÷100 au rechargement — la saisie reste en secondes.
+- [x] Validation : build esp32dev vert, firmware + LittleFS flashés (bibliothèque de la carte
+      sauvegardée puis restaurée à l'identique). Carte 192.168.0.131 : 15/15
+      (`/tmp/opencode/test-tempo-spectacle.sh`) — bornes 25/400 acceptées, roundtrip, hors
+      bornes et valeurs invalides refusées (400, playlist inchangée), 2,5 s → 250 centièmes,
+      démarrer/arrêter avec état actif/inactif.
+
 ## Avancement
 
 - [x] 2026-12-20 — Liste créée, carte sondée (en ligne, 20×20, 2 animations en bibliothèque).
@@ -219,6 +236,10 @@ est noté au fur et à mesure. La carte ESP32 est branchée en USB (192.168.0.13
       Au passage : bibliothèque de la carte effacée par l'uploadfs du lot, restaurée à
       l'identique depuis l'export de sauvegarde de l'utilisateur (règle : sauvegarder la
       bibliothèque avant tout uploadfs).
+
+- [x] 2026-12-20 — Point 10 clos : tempo du Spectacle paramétrable de 0,25 s à 4 s par pas —
+      durée en centièmes côté firmware (25–400), saisie en secondes côté UI, timing porté par
+      l'ESP32. Carte 15/15.
 
 - [x] 2026-12-20 — Croix directionnelle à droite de la matrice de dessin : décale l'ensemble du
       dessin d'une case par clic (haut/bas/gauche/droite), rebouclage des bords en tore, conteneur

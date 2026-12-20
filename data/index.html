@@ -994,12 +994,13 @@ function rendreSpectacle() {
     labelDuree.textContent = "durée (s)";
     const duree = document.createElement("input");
     duree.type = "number";
-    duree.min = "1";
-    duree.max = "3600";
+    duree.min = "0.25";
+    duree.max = "4";
+    duree.step = "0.25";
     duree.value = String(pas.duree);
     duree.style.maxWidth = "80px";
     duree.addEventListener("input", () => {
-      pas.duree = Math.min(3600, Math.max(1, parseInt(duree.value, 10) || 1));
+      pas.duree = Math.min(4, Math.max(0.25, parseFloat(duree.value) || 0.25));
     });
     const monter = document.createElement("button");
     monter.textContent = "↑";
@@ -1042,7 +1043,8 @@ function majEtatSpectacle(actif) {
 async function chargerSpectacle() {
   let rep;
   try { rep = await api("/api/spectacle"); } catch { return; }
-  pasSpectacle = (rep.etapes || []).map((e) => ({ nom: e.nom, duree: e.duree }));
+  // Le firmware envoie la durée en centièmes de seconde ; l'affiche en secondes.
+  pasSpectacle = (rep.etapes || []).map((e) => ({ nom: e.nom, duree: e.duree / 100 }));
   rendreSpectacle();
   majEtatSpectacle(!!rep.actif);
 }
@@ -1050,11 +1052,12 @@ async function chargerSpectacle() {
 $("boutonAjouterPas").addEventListener("click", () => {
   const nom = $("choixSpectacle").value;
   if (!nom) { toast("bibliothèque vide : enregistre d'abord un motif", true); return; }
-  pasSpectacle.push({ nom: nom, duree: 10 });
+  pasSpectacle.push({ nom: nom, duree: 1 });
   rendreSpectacle();
 });
 $("boutonEnregistrerSpectacle").addEventListener("click", async () => {
-  const etapes = pasSpectacle.map((p) => p.nom + ";" + p.duree).join("|");
+  // La durée saisie en secondes part en centièmes vers le firmware.
+  const etapes = pasSpectacle.map((p) => p.nom + ";" + Math.round(p.duree * 100)).join("|");
   try {
     await api("/api/spectacle", { method: "POST", body: new URLSearchParams({ etapes }) });
     toast("spectacle enregistré (" + pasSpectacle.length + " pas)");
