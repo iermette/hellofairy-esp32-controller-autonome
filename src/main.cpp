@@ -1023,49 +1023,34 @@ static void handleBibliothequeSauver() {
     envoyerJson(200, reponse);
 }
 
-// POST /api/bibliotheque/envoyer — renvoie à la guirlande l'élément
-// porté par `nom`, via le même pipeline que /api/upload et /api/anim.
-static void handleBibliothequeEnvoyer() {
-    if (!server.hasArg("nom")) {
-        envoyerErreur(400, "paramètre nom manquant");
-        return;
-    }
-    const std::string nom = sansEspacesBord(server.arg("nom").c_str());
-    std::string chemin, erreur;
-    if (cheminBibliotheque(nom, chemin, erreur) != 0) {
-        envoyerErreur(400, erreur.c_str());
-        return;
-    }
-    if (!LittleFS.exists(chemin.c_str())) {
-        envoyerErreur(404, "élément inconnu");
-        return;
-    }
+// Envoie à la guirlande l'élément de la bibliothèque porté par `nom`, via le
+// même pipeline que /api/upload et /api/anim. 0 = ok ; sinon code HTTP et
+// `erreur` renseigné. Partagé par la route « renvoyer » et le spectacle.
+static int envoyerElementParNom(const std::string& nom, std::string& erreur,
+                                std::string* nomLu = nullptr, bool* anim = nullptr) {
+    std::string chemin;
+    const int codeNom = cheminBibliotheque(nom, chemin, erreur);
+    if (codeNom != 0) return codeNom;
+    if (!LittleFS.exists(chemin.c_str())) { erreur = "élément inconnu"; return 404; }
     File f = LittleFS.open(chemin.c_str(), "r");
-    if (!f) {
-        envoyerErreur(500, "lecture impossible");
-        return;
-    }
+    if (!f) { erreur = "lecture impossible"; return 500; }
     if (f.size() > BIBLIOTHEQUE_FICHIER_MAX) {
         f.close();
-        envoyerErreur(400, "fichier trop gros");
-        return;
+        erreur = "fichier trop gros";
+        return 400;
     }
     ElementBibliotheque el;
     if (!lireElement(f, el, erreur)) {
         f.close();
-        envoyerErreur(400, erreur.c_str());
-        return;
+        return 400;
     }
     f.close();
 
-    if (!garland.connected()) {
-        envoyerErreur(409, "guirlande non connectée");
-        return;
-    }
+    if (!garland.connected()) { erreur = "guirlande non connectée"; return 409; }
     const fairy::DeviceInfo& infos = garland.deviceInfo();
     if (!infos.valid || infos.ledCount == 0 || infos.ledCount > fairy::MAX_STRING_LEDS) {
-        envoyerErreur(409, "nombre de LED inconnu : attends la détection appareil");
-        return;
+        erreur = "nombre de LED inconnu : attends la détection appareil";
+        return 409;
     }
 
     const bool stretch = (el.fit == "stretch");
@@ -1073,14 +1058,11 @@ static void handleBibliothequeEnvoyer() {
         std::vector<uint8_t> diy;
         const char* message = nullptr;
         if (!pixelHexToDiy(el.images[0].c_str(), el.images[0].size(), diy, message)) {
-            envoyerErreur(400, message);
-            return;
+            erreur = message ? message : "image invalide";
+            return 400;
         }
         std::vector<uint8_t> motif = fairy::renderPattern(diy, infos.ledCount, stretch);
-        if (motif.empty()) {
-            envoyerErreur(400, "motif invalide pour ce nombre de LED");
-            return;
-        }
+        if (motif.empty()) { erreur = "motif invalide pour ce nombre de LED"; return 400; }
         garland.uploadPattern(motif, (uint8_t)el.motion, (uint8_t)el.vitesse, (uint8_t)el.bri, 0);
         Serial.printf("[biblio] renvoi motif fixe : %s\n", el.nom.c_str());
     } else {
@@ -1090,27 +1072,43 @@ static void handleBibliothequeEnvoyer() {
             std::vector<uint8_t> diy;
             const char* message = nullptr;
             if (!pixelHexToDiy(hex.c_str(), hex.size(), diy, message)) {
-                envoyerErreur(400, message);
-                return;
+                erreur = message ? message : "image invalide";
+                return 400;
             }
             std::vector<uint8_t> image = fairy::renderPattern(diy, infos.ledCount, stretch);
-            if (image.empty()) {
-                envoyerErreur(400, "image invalide pour ce nombre de LED");
-                return;
-            }
+            if (image.empty()) { erreur = "image invalide pour ce nombre de LED"; return 400; }
             frames.push_back(std::move(image));
         }
         garland.uploadAnimation(frames, 0, (uint8_t)el.vitesse);
         Serial.printf("[biblio] renvoi animation : %s (%u image(s), tempo %d)\n",
                       el.nom.c_str(), (unsigned)el.images.size(), el.vitesse);
     }
+    if (nomLu) *nomLu = el.nom;
+    if (anim) *anim = el.anim;
+    return 0;
+}
 
+// POST /api/bibliotheque/envoyer — renvoie à la guirlande l'élément
+// porté par `nom`, via le même pipeline que /api/upload et /api/anim.
+static void handleBibliothequeEnvoyer() {
+    if (!server.hasArg("nom")) {
+        envoyerErreur(400, "paramètre nom manquant");
+        return;
+    }
+    const std::string nom = sansEspacesBord(server.arg("nom").c_str());
+    std::string erreur, nomLu;
+    bool anim = false;
+    const int code = envoyerElementParNom(nom, erreur, &nomLu, &anim);
+    if (code != 0) {
+        envoyerErreur(code, erreur.c_str());
+        return;
+    }
     String reponse = "{\"ok\":true,\"nom\":\"";
     char nomEchappe[512];
-    jsonEscape(el.nom.c_str(), nomEchappe, sizeof(nomEchappe));
+    jsonEscape(nomLu.c_str(), nomEchappe, sizeof(nomEchappe));
     reponse += nomEchappe;
     reponse += "\",\"type\":\"";
-    reponse += el.anim ? "anim" : "fixe";
+    reponse += anim ? "anim" : "fixe";
     reponse += "\"}";
     envoyerJson(200, reponse);
 }
@@ -1138,6 +1136,229 @@ static void handleBibliothequeSupprimer() {
     }
     Serial.printf("[biblio] suppression : %s\n", nom.c_str());
     envoyerOk();
+}
+
+// ---------------------------------------------------------------------
+// Spectacle : enchaînement de pas de la bibliothèque (motifs fixes et
+// animations). C'est la carte qui joue, en boucle, chaque pas pendant sa
+// durée : le téléphone peut s'éteindre entre deux pas.
+//
+// Le spectacle vit dans /spectacle.txt, une ligne par pas « nom;duree ».
+// ---------------------------------------------------------------------
+
+struct PasSpectacle {
+    std::string nom;
+    int duree = 10; // secondes jouées avant de passer au pas suivant
+};
+
+const char SPECTACLE_FICHIER[] = "/spectacle.txt";
+const size_t SPECTACLE_PAS_MAX = 32;
+const int SPECTACLE_DUREE_MIN = 1;
+const int SPECTACLE_DUREE_MAX = 3600;
+
+bool spectacleActif = false;
+std::vector<PasSpectacle> spectaclePas;
+size_t spectacleIdx = 0;
+uint32_t spectacleProchainMs = 0;
+
+// Un nom de pas doit aussi survivre aux séparateurs du fichier de spectacle.
+static bool nomPasValide(const std::string& nom, std::string& erreur) {
+    if (nom.empty()) { erreur = "nom manquant"; return false; }
+    if (nom.size() > BIBLIOTHEQUE_NOM_MAX) { erreur = "nom trop long"; return false; }
+    if (nom.find("..") != std::string::npos) { erreur = "nom invalide"; return false; }
+    for (char c : nom) {
+        if (c == '/' || c == '\\' || c == ';' || c == '|' || (unsigned char)c < 0x20) {
+            erreur = "nom invalide";
+            return false;
+        }
+    }
+    return true;
+}
+
+// « nom;duree » -> true si la ligne est valide ; `erreur` renseigné sinon.
+static bool lirePasSpectacle(const std::string& ligne, PasSpectacle& pas, std::string& erreur) {
+    const size_t sep = ligne.rfind(';');
+    if (sep == std::string::npos) { erreur = "ligne sans durée (nom;duree)"; return false; }
+    pas.nom = sansEspacesBord(ligne.substr(0, sep));
+    const std::string dureeTexte = sansEspacesBord(ligne.substr(sep + 1));
+    if (dureeTexte.empty()) { erreur = "durée manquante"; return false; }
+    int duree = atoi(dureeTexte.c_str());
+    if (duree < SPECTACLE_DUREE_MIN || duree > SPECTACLE_DUREE_MAX) {
+        char msg[64];
+        snprintf(msg, sizeof(msg), "durée %d hors bornes (%d à %d s)", duree,
+                 SPECTACLE_DUREE_MIN, SPECTACLE_DUREE_MAX);
+        erreur = msg;
+        return false;
+    }
+    pas.duree = duree;
+    return nomPasValide(pas.nom, erreur);
+}
+
+// Lit /spectacle.txt dans `pas`. Fichier absent : false sans erreur (l'appelant
+// décide — pour la lecture d'état, absent = spectacle vide).
+static bool lireFichierSpectacle(std::vector<PasSpectacle>& pas, std::string& erreur) {
+    pas.clear();
+    File f = LittleFS.open(SPECTACLE_FICHIER, "r");
+    if (!f) return false;
+    String ligne;
+    while (f.available() > 0) {
+        ligne = f.readStringUntil('\n');
+        std::string brut(ligne.c_str(), ligne.length());
+        while (!brut.empty() && (brut.back() == '\r' || brut.back() == ' ' || brut.back() == '\t')) {
+            brut.pop_back();
+        }
+        if (brut.empty() || brut[0] == '#') continue;
+        PasSpectacle p;
+        if (!lirePasSpectacle(brut, p, erreur)) { f.close(); return false; }
+        if (pas.size() >= SPECTACLE_PAS_MAX) {
+            f.close();
+            erreur = "trop de pas (32 maximum)";
+            return false;
+        }
+        pas.push_back(std::move(p));
+    }
+    f.close();
+    return true;
+}
+
+static int ecrireFichierSpectacle(const std::vector<PasSpectacle>& pas) {
+    File f = LittleFS.open(SPECTACLE_FICHIER, "w");
+    if (!f) return 500;
+    f.println("# spectacle : un pas par ligne — nom;duree en secondes");
+    for (const PasSpectacle& p : pas) {
+        f.print(p.nom.c_str());
+        f.print(';');
+        f.println(p.duree);
+    }
+    f.close();
+    return 0;
+}
+
+// GET /api/spectacle — pas enregistrés et état d'exécution.
+static void handleSpectacleGet() {
+    std::vector<PasSpectacle> pas;
+    std::string erreur;
+    if (LittleFS.exists(SPECTACLE_FICHIER) && !lireFichierSpectacle(pas, erreur)) {
+        envoyerErreur(400, erreur.c_str());
+        return;
+    }
+    String reponse = "{\"ok\":true,\"actif\":";
+    reponse += spectacleActif ? "true" : "false";
+    reponse += ",\"etapes\":[";
+    for (size_t i = 0; i < pas.size(); i++) {
+        if (i) reponse += ",";
+        char buf[640];
+        char nomEchappe[512];
+        jsonEscape(pas[i].nom.c_str(), nomEchappe, sizeof(nomEchappe));
+        snprintf(buf, sizeof(buf), "{\"nom\":\"%s\",\"duree\":%d}", nomEchappe, pas[i].duree);
+        reponse += buf;
+    }
+    reponse += "]}";
+    envoyerJson(200, reponse);
+}
+
+// POST /api/spectacle — enregistre la liste : etapes=nom;duree|nom;duree.
+// Liste vide = supprime le fichier.
+static void handleSpectacleSauver() {
+    if (!server.hasArg("etapes")) {
+        envoyerErreur(400, "paramètre etapes manquant (nom;duree|nom;duree)");
+        return;
+    }
+    const std::string brut = server.arg("etapes").c_str();
+    std::vector<PasSpectacle> pas;
+    if (!brut.empty()) {
+        size_t debut = 0;
+        while (true) {
+            const size_t sep = brut.find('|', debut);
+            const std::string piece =
+                brut.substr(debut, sep == std::string::npos ? std::string::npos : sep - debut);
+            if (!piece.empty()) {
+                std::string erreur;
+                PasSpectacle p;
+                if (!lirePasSpectacle(piece, p, erreur)) {
+                    envoyerErreur(400, erreur.c_str());
+                    return;
+                }
+                std::string chemin;
+                if (cheminBibliotheque(p.nom, chemin, erreur) != 0) {
+                    envoyerErreur(400, erreur.c_str());
+                    return;
+                }
+                if (!LittleFS.exists(chemin.c_str())) {
+                    envoyerErreur(400, ("élément inconnu : " + p.nom).c_str());
+                    return;
+                }
+                if (pas.size() >= SPECTACLE_PAS_MAX) {
+                    envoyerErreur(400, "trop de pas (32 maximum)");
+                    return;
+                }
+                pas.push_back(std::move(p));
+            }
+            if (sep == std::string::npos) break;
+            debut = sep + 1;
+        }
+    }
+    if (pas.empty()) {
+        LittleFS.remove(SPECTACLE_FICHIER);
+    } else if (ecrireFichierSpectacle(pas) != 0) {
+        envoyerErreur(500, "écriture impossible");
+        return;
+    }
+    char buf[64];
+    snprintf(buf, sizeof(buf), "{\"ok\":true,\"pas\":%u}", (unsigned)pas.size());
+    envoyerJson(200, buf);
+}
+
+// POST /api/spectacle/demarrer — lance l'enchaînement ; la carte joue seule.
+static void handleSpectacleDemarrer() {
+    if (!LittleFS.exists(SPECTACLE_FICHIER)) {
+        envoyerErreur(404, "spectacle introuvable : enregistre d'abord un spectacle");
+        return;
+    }
+    std::vector<PasSpectacle> pas;
+    std::string erreur;
+    if (!lireFichierSpectacle(pas, erreur)) {
+        envoyerErreur(400, erreur.c_str());
+        return;
+    }
+    if (pas.empty()) {
+        envoyerErreur(400, "spectacle vide");
+        return;
+    }
+    spectaclePas = std::move(pas);
+    spectacleIdx = 0;
+    spectacleProchainMs = 0; // premier pas immédiat (ou dès reconnexion)
+    spectacleActif = true;
+    Serial.printf("[spectacle] lancé : %u pas\n", (unsigned)spectaclePas.size());
+    envoyerJson(200, "{\"ok\":true}");
+}
+
+// POST /api/spectacle/arreter — coupe l'enchaînement.
+static void handleSpectacleArreter() {
+    spectacleActif = false;
+    Serial.println("[spectacle] arrêté");
+    envoyerJson(200, "{\"ok\":true}");
+}
+
+// loop() : renvoie le pas courant quand sa durée est écoulée, la file BLE vide
+// et la guirlande connectée. En pause sinon (déconnexion, OTA — le garde
+// otaEnCours est dans loop()) : le spectacle reprend tout seul dès que la
+// liaison est là.
+static void spectaclePoll() {
+    if (!spectacleActif || spectaclePas.empty()) return;
+    if ((int32_t)(millis() - spectacleProchainMs) < 0) return;
+    if (!garland.connected()) return;
+    if (!garland.queueVide()) return;
+    const PasSpectacle pas = spectaclePas[spectacleIdx]; // copie : l'envoi est asynchrone
+    std::string erreur;
+    const int code = envoyerElementParNom(pas.nom, erreur);
+    if (code != 0) {
+        Serial.printf("[spectacle] pas ignoré (%d) : %s\n", code, erreur.c_str());
+    } else {
+        Serial.printf("[spectacle] pas envoyé : %s (%d s)\n", pas.nom.c_str(), pas.duree);
+    }
+    spectacleIdx = (spectacleIdx + 1) % spectaclePas.size();
+    spectacleProchainMs = millis() + (uint32_t)pas.duree * 1000UL;
 }
 
 // ---------------------------------------------------------------------
@@ -1404,6 +1625,10 @@ void setup() {
     server.on("/api/bibliotheque/sauver", HTTP_POST, handleBibliothequeSauver, fnCorpsBrut);
     server.on("/api/bibliotheque/envoyer", HTTP_POST, handleBibliothequeEnvoyer);
     server.on("/api/bibliotheque/supprimer", HTTP_POST, handleBibliothequeSupprimer);
+    server.on("/api/spectacle", HTTP_GET, handleSpectacleGet);
+    server.on("/api/spectacle", HTTP_POST, handleSpectacleSauver);
+    server.on("/api/spectacle/demarrer", HTTP_POST, handleSpectacleDemarrer);
+    server.on("/api/spectacle/arreter", HTTP_POST, handleSpectacleArreter);
     server.on("/api/update", HTTP_POST, handleUpdateTermine, handleUpdateData);
     server.on("/api/updatefs", HTTP_POST, handleUpdateFsTermine, handleUpdateFsData);
     server.onNotFound([]() { envoyerErreur(404, "route inconnue"); });
@@ -1416,7 +1641,10 @@ void loop() {
     wifiPoll();
     // Pendant un upload OTA on laisse tout le radio/CPU au transfert TCP :
     // WiFi et BLE partagent le même radio 2,4 GHz sur l'ESP32.
-    if (!otaEnCours) garland.poll();
+    if (!otaEnCours) {
+        spectaclePoll();
+        garland.poll();
+    }
     // Un corps de requête trop gros peut épuiser le tas pendant le
     // parsing du framework : exception attrapée ici plutôt que
     // abort() -> std::terminate -> redémarrage de la carte.

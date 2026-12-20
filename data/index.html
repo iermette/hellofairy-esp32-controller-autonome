@@ -219,6 +219,22 @@
 </section>
 
 <section>
+  <h2>Spectacle</h2>
+  <div class="ligne">
+    <select id="choixSpectacle" title="élément de la bibliothèque à ajouter"></select>
+    <button id="boutonAjouterPas">ajouter au spectacle</button>
+    <button id="boutonEnregistrerSpectacle">enregistrer le spectacle</button>
+    <button class="primaire" id="boutonLancerSpectacle">lancer le spectacle</button>
+    <button id="boutonStopperSpectacle" disabled>stop</button>
+    <span class="muet" id="etatSpectacle">arrêtée</span>
+  </div>
+  <div id="listeSpectacle"></div>
+  <div class="ligne">
+    <span class="muet">la carte enchaîne les pas en boucle, chacun pendant sa durée — elle joue seule, le téléphone peut s'éteindre</span>
+  </div>
+</section>
+
+<section>
   <h2>Bibliothèque</h2>
   <div class="ligne">
     <button id="boutonRafraichirBiblio">rafraîchir</button>
@@ -827,6 +843,7 @@ async function chargerBibliotheque() {
     p.className = "muet";
     p.textContent = "bibliothèque vide";
     zone.appendChild(p);
+    remplirChoixSpectacle(rep);
     return;
   }
   for (const el of rep.elements) {
@@ -884,7 +901,129 @@ async function chargerBibliotheque() {
     ligne.appendChild(supprimer);
     zone.appendChild(ligne);
   }
+  remplirChoixSpectacle(rep);
 }
+
+// ---------- spectacle : enchaînement des pas enregistrés ----------
+// La carte joue le spectacle seule (loop() du firmware) ; l'UI ne fait
+// qu'éditer la liste des pas, la lancer et la stopper.
+let pasSpectacle = []; // brouillon local : {nom, duree} en secondes
+
+function remplirChoixSpectacle(rep) {
+  const choix = $("choixSpectacle");
+  choix.innerHTML = "";
+  for (const el of rep.elements || []) {
+    const opt = document.createElement("option");
+    opt.value = el.nom;
+    opt.textContent = el.nom + " (" + (el.type === "anim" ? "animation" : "fixe") + ")";
+    choix.appendChild(opt);
+  }
+}
+
+function rendreSpectacle() {
+  const zone = $("listeSpectacle");
+  zone.innerHTML = "";
+  if (!pasSpectacle.length) {
+    const p = document.createElement("span");
+    p.className = "muet";
+    p.textContent = "spectacle vide — ajoute des pas depuis la bibliothèque";
+    zone.appendChild(p);
+    return;
+  }
+  pasSpectacle.forEach((pas, i) => {
+    const ligne = document.createElement("div");
+    ligne.className = "biblio-element";
+    const ordre = document.createElement("span");
+    ordre.className = "muet";
+    ordre.textContent = (i + 1) + ".";
+    const nom = document.createElement("span");
+    nom.className = "biblio-nom";
+    nom.textContent = pas.nom;
+    const labelDuree = document.createElement("label");
+    labelDuree.textContent = "durée (s)";
+    const duree = document.createElement("input");
+    duree.type = "number";
+    duree.min = "1";
+    duree.max = "3600";
+    duree.value = String(pas.duree);
+    duree.style.maxWidth = "80px";
+    duree.addEventListener("input", () => {
+      pas.duree = Math.min(3600, Math.max(1, parseInt(duree.value, 10) || 1));
+    });
+    const monter = document.createElement("button");
+    monter.textContent = "↑";
+    monter.disabled = i === 0;
+    monter.addEventListener("click", () => {
+      [pasSpectacle[i - 1], pasSpectacle[i]] = [pasSpectacle[i], pasSpectacle[i - 1]];
+      rendreSpectacle();
+    });
+    const descentre = document.createElement("button");
+    descentre.textContent = "↓";
+    descentre.disabled = i === pasSpectacle.length - 1;
+    descentre.addEventListener("click", () => {
+      [pasSpectacle[i + 1], pasSpectacle[i]] = [pasSpectacle[i], pasSpectacle[i + 1]];
+      rendreSpectacle();
+    });
+    const retirer = document.createElement("button");
+    retirer.textContent = "retirer";
+    retirer.addEventListener("click", () => {
+      pasSpectacle.splice(i, 1);
+      rendreSpectacle();
+    });
+    ligne.appendChild(ordre);
+    ligne.appendChild(nom);
+    ligne.appendChild(labelDuree);
+    ligne.appendChild(duree);
+    ligne.appendChild(monter);
+    ligne.appendChild(descentre);
+    ligne.appendChild(retirer);
+    zone.appendChild(ligne);
+  });
+}
+
+function majEtatSpectacle(actif) {
+  $("etatSpectacle").textContent =
+    actif ? "en cours — la carte enchaîne en boucle" : "arrêtée";
+  $("boutonLancerSpectacle").disabled = actif;
+  $("boutonStopperSpectacle").disabled = !actif;
+}
+
+async function chargerSpectacle() {
+  let rep;
+  try { rep = await api("/api/spectacle"); } catch { return; }
+  pasSpectacle = (rep.etapes || []).map((e) => ({ nom: e.nom, duree: e.duree }));
+  rendreSpectacle();
+  majEtatSpectacle(!!rep.actif);
+}
+
+$("boutonAjouterPas").addEventListener("click", () => {
+  const nom = $("choixSpectacle").value;
+  if (!nom) { toast("bibliothèque vide : enregistre d'abord un motif", true); return; }
+  pasSpectacle.push({ nom: nom, duree: 10 });
+  rendreSpectacle();
+});
+$("boutonEnregistrerSpectacle").addEventListener("click", async () => {
+  const etapes = pasSpectacle.map((p) => p.nom + ";" + p.duree).join("|");
+  try {
+    await api("/api/spectacle", { method: "POST", body: new URLSearchParams({ etapes }) });
+    toast("spectacle enregistré (" + pasSpectacle.length + " pas)");
+  } catch (err) { toast(err.message, true); }
+});
+$("boutonLancerSpectacle").addEventListener("click", async () => {
+  try {
+    await api("/api/spectacle/demarrer", { method: "POST" });
+    majEtatSpectacle(true);
+    toast("spectacle lancé : la carte enchaîne en boucle");
+  } catch (err) { toast(err.message, true); }
+});
+$("boutonStopperSpectacle").addEventListener("click", async () => {
+  try {
+    await api("/api/spectacle/arreter", { method: "POST" });
+    majEtatSpectacle(false);
+    toast("spectacle arrêté");
+  } catch (err) { toast(err.message, true); }
+});
+chargerSpectacle();
 
 // ---------- export / import de la bibliothèque ----------
 // Export : rassemble des entrées de la bibliothèque dans un fichier JSON

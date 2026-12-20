@@ -64,6 +64,8 @@ public:
 
     BleState state() const { return m_state; }
     bool connected() const;
+    // File de commande vide : le spectacle n'entrelace pas deux envois.
+    bool queueVide() const { return m_queue.empty(); }
 
     // --- Commandes (mises en file, envoyées une par une si connecté) ---
     void power(bool on);
