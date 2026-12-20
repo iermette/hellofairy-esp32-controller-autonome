@@ -8,6 +8,19 @@ besoin de téléphone pour l'usage courant.
 Fonctionne avec les appareils OEM diffusant un nom BLE du type `Hello Fairy-XXXX`
 (référence modèle vue : AX5-999195, et produits rebadgés — voir « Sources »).
 
+## Aperçu de l'interface
+
+L'ESP32 sert lui-même une page web unique (tactile sur mobile, aucune app à installer) :
+
+![Page complète](captures/page-complete.png)
+
+| | |
+|---|---|
+| ![Contrôles principaux](captures/01-controles.png) | ![Dessin DIY](captures/02-dessin-diy.png) |
+| Marche/arrêt, couleur HSV, 130 effets de la télécommande, vitesse | Dessin DIY sur grille 20×20 : outils, mouvement, luminosité |
+| ![Édition d'animation](captures/03-edition-animation.png) | ![Bibliothèque](captures/04-bibliotheque.png) |
+| Édition d'animation : 2 à 8 images, tempo, envoi | Bibliothèque : rééditer, renvoyer, exporter, importer |
+
 ## À quoi ça sert
 
 L'application officielle « Hello Fairy » verrouille la connexion BLE en exclusivité : soit

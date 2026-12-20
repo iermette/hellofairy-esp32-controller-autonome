@@ -178,6 +178,9 @@ est noté au fur et à mesure. La carte ESP32 est branchée en USB (192.168.0.13
 
 - [x] 2026-12-20 — Dépôt GitHub public `hellofairy-esp32-controller-autonome` créé et premier
       commit poussé (voir point 8).
+- [x] 2026-12-20 — Captures d'écran de l'interface web ajoutées au README : dossier `captures/`
+      (page complète, contrôles, dessin DIY avec motif peint, édition d'animation sur cdo-coeur,
+      bibliothèque) et section « Aperçu de l'interface » après l'introduction.
 
 Lot du 2026-12-20 : les 4 points initiaux sont traités. Point 5 (export/import) ajouté, puis
 affiné sur demande (export à l'unité / en sélection / tout, import multi-fichiers) et clos le
