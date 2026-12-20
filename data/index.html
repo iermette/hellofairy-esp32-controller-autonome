@@ -74,7 +74,24 @@
     width: 26px; height: 26px; border-radius: 6px; border: 2px solid transparent; cursor: pointer;
   }
   .couleur-rapide.active { border-color: var(--texte); }
-  .grille-conteneur { overflow: auto; padding: 8px 0; }
+  /* La zone de dessin aligne la matrice et la croix de décalage côte à côte :
+     la matrice garde toute la largeur restante (elle défile si besoin), la
+     croix reste visible à droite pour repositionner l'ensemble du dessin. */
+  .zone-dessin { display: flex; align-items: center; gap: 12px; }
+  /* la grille prend sa largeur réelle (pas tout l'espace restant) :
+     la croix reste collée à sa droite ; elle se contracte seule si la
+     place manque, et la défile horizontalement prend le relais */
+  .grille-conteneur { flex: 0 1 auto; min-width: 0; overflow: auto; padding: 8px 0; }
+  /* Croix directionnelle (haut/bas/gauche/droite) : chaque appui décale tout le
+     dessin d'une case ; la case vide au centre ne dessine rien. */
+  .croix {
+    display: grid; grid-template-columns: repeat(3, 40px); grid-auto-rows: 40px;
+    gap: 4px; flex: none;
+  }
+  .croix button {
+    width: 40px; height: 40px; padding: 0; font-size: 15px; line-height: 1;
+    touch-action: manipulation; user-select: none; -webkit-user-select: none;
+  }
   .grille-dessin {
     display: grid; gap: 1px; width: max-content;
     touch-action: none; user-select: none; -webkit-user-select: none;
@@ -173,7 +190,20 @@
     <button id="boutonEffacer">tout effacer</button>
     <span class="muet" id="tailleGrille"></span>
   </div>
-  <div class="grille-conteneur"><div class="grille-dessin" id="grilleDessin"></div></div>
+  <div class="zone-dessin">
+    <div class="grille-conteneur"><div class="grille-dessin" id="grilleDessin"></div></div>
+    <div class="croix" role="group" aria-label="décaler le dessin">
+      <span></span>
+      <button type="button" id="croixHaut" title="décaler vers le haut" aria-label="décaler le dessin vers le haut">▲</button>
+      <span></span>
+      <button type="button" id="croixGauche" title="décaler vers la gauche" aria-label="décaler le dessin vers la gauche">◀</button>
+      <span></span>
+      <button type="button" id="croixDroite" title="décaler vers la droite" aria-label="décaler le dessin vers la droite">▶</button>
+      <span></span>
+      <button type="button" id="croixBas" title="décaler vers le bas" aria-label="décaler le dessin vers le bas">▼</button>
+      <span></span>
+    </div>
+  </div>
   <div class="ligne">
     <label>animation</label>
     <select id="motion">
@@ -579,6 +609,27 @@ $("boutonEffacer").addEventListener("click", () => {
   pixels.fill(null);
   rendreTout();
 });
+
+// Croix directionnelle : décale tout le dessin affiché d'une case dans la
+// direction demandée. Les pixels qui dépassent de la grille reviennent du
+// côté opposé (aucun pixel perdu). S'applique à ce qui est affiché : le motif
+// DIY ou l'image d'animation en cours d'édition — le tampon `pixels` est le
+// même que celui de la peinture.
+function decalerDessin(dr, dc) {
+  if (!lignes || !colonnes) { toast("grille inconnue : attends la détection", true); return; }
+  const copie = pixels.slice();
+  for (let r = 0; r < lignes; r++) {
+    for (let c = 0; c < colonnes; c++) {
+      pixels[((r + dr) % lignes + lignes) % lignes * colonnes
+             + ((c + dc) % colonnes + colonnes) % colonnes] = copie[r * colonnes + c];
+    }
+  }
+  rendreTout();
+}
+$("croixHaut").addEventListener("click", () => decalerDessin(-1, 0));
+$("croixBas").addEventListener("click", () => decalerDessin(1, 0));
+$("croixGauche").addEventListener("click", () => decalerDessin(0, -1));
+$("croixDroite").addEventListener("click", () => decalerDessin(0, 1));
 
 // Hexadécimal en ordre colonne par colonne (slot = colonne × lignes + ligne) :
 // mapping vérifié sur la guirlande réelle, sinon l'image arrive transposée.

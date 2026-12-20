@@ -220,6 +220,15 @@ est noté au fur et à mesure. La carte ESP32 est branchée en USB (192.168.0.13
       l'identique depuis l'export de sauvegarde de l'utilisateur (règle : sauvegarder la
       bibliothèque avant tout uploadfs).
 
+- [x] 2026-12-20 — Croix directionnelle à droite de la matrice de dessin : décale l'ensemble du
+      dessin d'une case par clic (haut/bas/gauche/droite), rebouclage des bords en tore, conteneur
+      de grille élargi pour garder la croix visible sur mobile 390 px (défilement horizontal pris
+      en relais). UI seule (`data/index.html`), aucune route ajoutée. Vérifié : 13/13 cas de
+      décalage hors carte (node), puis Playwright sur carte réelle après reflash LittleFS —
+      4 directions, wrap, 20 clics = identité, tout effacer, croix collée à la grille (12 px),
+      bibliothèque restaurée à l'identique (cmp octet à octet). Captures 05/06 ajoutées, 02 mise
+      à jour.
+
 Lot du 2026-12-20 : les 4 points initiaux sont traités. Point 5 (export/import) ajouté, puis
 affiné sur demande (export à l'unité / en sélection / tout, import multi-fichiers) et clos le
 même jour : testé sur carte réelle. Point 6 (tempo de l'animation) ajouté et clos le même jour.

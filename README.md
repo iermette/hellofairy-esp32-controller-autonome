@@ -20,6 +20,8 @@ L'ESP32 sert lui-même une page web unique (tactile sur mobile, aucune app à in
 | Marche/arrêt, couleur HSV, 130 effets de la télécommande, vitesse | Dessin DIY sur grille 20×20 : outils, mouvement, luminosité |
 | ![Édition d'animation](captures/03-edition-animation.png) | ![Bibliothèque](captures/04-bibliotheque.png) |
 | Édition d'animation : 2 à 8 images, tempo, envoi | Bibliothèque : rééditer, renvoyer, exporter, importer |
+| ![Croix directionnelle](captures/05-croix-decalage.png) | ![Croix en mobile](captures/06-croix-mobile.png) |
+| Croix directionnelle à droite de la matrice : décaler le dessin d'une case | En mobile, la croix reste à droite de la grille, qui défile |
 
 ## À quoi ça sert
 
@@ -31,7 +33,8 @@ l'app, soit notre ESP32. Une fois l'ESP32 en place :
 - **Dessin DIY** : on peint un motif LED par LED sur une grille (20×20 pour un rideau 400 LED),
   avec outils (pinceau 1–4, cercle, rectangle, remplissage, pipette, gomme), tracé au doigt sur
   mobile, puis choix du mouvement (immobile, arrière, avant, clignote, respire), de la vitesse
-  et de la luminosité.
+  et de la luminosité. Une **croix directionnelle** (haut/bas/gauche/droite) à droite de la
+  matrice décale l'ensemble du dessin d'une case par clic, avec rebouclage des bords.
 - **Animations** : de 2 à 8 images par animation, avec mouvement, vitesse, luminosité et
   **tempo réglable** (0–100) porté jusqu'à la trame BLE.
 - **Bibliothèque** : les motifs et animations sont enregistrés dans l'ESP32 (LittleFS), avec
